@@ -1,7 +1,7 @@
 extends Node3D
 
-var player: CharacterBody3D
-var police: CharacterBody3D
+var player
+var police
 var speed_label: Label
 var distance_label: Label
 
