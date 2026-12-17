@@ -10,6 +10,7 @@ func _ready() -> void:
     _setup_input()
     _build_world()
     _build_city()
+    _build_traffic()
     player = _build_car(Vector3(0, 0.55, 8), Color(0.05, 0.48, 0.95), false)
     player.name = "PlayerCar"
     player.set_script(load("res://scripts/car.gd"))
@@ -71,6 +72,14 @@ func _build_city() -> void:
             var d := randf_range(9.0, 15.0)
             var tint := Color(randf_range(0.22, 0.42), randf_range(0.25, 0.42), randf_range(0.32, 0.5))
             _add_box(self, Vector3(x, h * 0.5 - 0.1, z), Vector3(w, h, d), tint, true)
+
+func _build_traffic() -> void:
+    var lanes := [-2.5, 2.5]
+    var positions := [-48.0, -72.0, -98.0, 32.0, 58.0]
+    for i in range(positions.size()):
+        var traffic_car := _build_car(Vector3(lanes[i % 2], 0.55, positions[i]), [Color(0.82, 0.18, 0.12), Color(0.9, 0.72, 0.12), Color(0.12, 0.62, 0.38), Color(0.65, 0.68, 0.72), Color(0.45, 0.25, 0.72)][i], false)
+        traffic_car.name = "TrafficCar_%02d" % i
+        traffic_car.set_script(load("res://scripts/traffic_car.gd"))
 
 func _add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, collision: bool) -> Node3D:
     var node: Node3D
@@ -135,8 +144,8 @@ func _build_camera() -> void:
     add_child(camera)
     var follower := Node.new()
     follower.set_script(load("res://scripts/camera_follow.gd"))
-    follower.target = player
-    follower.camera = camera
+    follower.set("target", player)
+    follower.set("camera", camera)
     add_child(follower)
 
 func _build_hud() -> void:
