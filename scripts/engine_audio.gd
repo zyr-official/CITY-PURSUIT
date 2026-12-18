@@ -22,9 +22,14 @@ func _process(_delta: float) -> void:
         return
     var speed_value: Variant = target.get("current_speed")
     var speed := absf(float(speed_value)) if speed_value != null else 0.0
-    var frequency := 48.0 + speed * 4.1
-    var frames := playback.get_frames_available()
+    var speed_ratio := clampf(speed / 48.0, 0.0, 1.0)
+    var frequency := 38.0 + speed * 4.8
+    var frames := mini(playback.get_frames_available(), 1024)
     for _i in range(frames):
         phase = fposmod(phase + TAU * frequency / SAMPLE_RATE, TAU)
-        var tone := sin(phase) * 0.075 + sin(phase * 2.03) * 0.022
+        var fundamental := sin(phase) * 0.050
+        var second_harmonic := sin(phase * 2.0 + 0.18) * 0.024
+        var third_harmonic := sin(phase * 3.01) * 0.010
+        var pulse := 0.88 + 0.12 * sin(phase * 0.5)
+        var tone := (fundamental + second_harmonic + third_harmonic) * pulse * (0.55 + speed_ratio * 0.75)
         playback.push_frame(Vector2(tone, tone))
