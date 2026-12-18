@@ -37,6 +37,7 @@ func _ready() -> void:
     _make_asphalt_material()
     _city()
     _street_details()
+    _special_city_assets()
     _vehicles()
     _mission_setup()
     _camera()
@@ -190,7 +191,16 @@ func _city() -> void:
                     var h := rng.randf_range(10.0,25.0)
                     var pos := Vector3(cx+sx*rng.randf_range(12.0,15.0),h/2.0,cz+sz*rng.randf_range(12.0,15.0))
                     var col: Color = palette[rng.randi_range(0,palette.size()-1)]
-                    _stylized_building(pos,Vector3(w,h,dep),col)
+                    if bx == -2 and bz == -2 and sx < 0.0 and sz < 0.0:
+                        _gas_station(pos)
+                    elif bx == 1 and bz == 1 and sx > 0.0 and sz < 0.0:
+                        _workshop(pos)
+                    elif bx == -2 and bz == 1 and sx < 0.0 and sz > 0.0:
+                        _suburban_house(pos, true)
+                    elif bx == 1 and bz == -2 and sx > 0.0 and sz > 0.0:
+                        _suburban_house(pos, false)
+                    else:
+                        _stylized_building(pos,Vector3(w,h,dep),col)
             # Tiny landscaped corners like the reference's bright green verges.
             if (bx+bz)%2==0:
                 _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.32,0.68,0.24),false)
@@ -370,6 +380,202 @@ func _lamp(p: Vector3) -> void:
     mat.emission_enabled=true
     mat.emission=Color(1,0.45,0.12)
     _box_mat(self,p+Vector3(1.5,5.8,0),Vector3(0.5,0.16,0.4),mat)
+
+
+
+func _special_city_assets() -> void:
+    # Small modular green spaces, bus stop, road signs and construction props.
+    _park_patch(Vector3(0,0,0), Vector2(13,11))
+    _park_patch(Vector3(140,0,-140), Vector2(12,10))
+    _bus_stop(Vector3(82,0,17), false)
+    _bus_stop(Vector3(-152,0,-87), true)
+    _road_sign(Vector3(12.0,0,-23.0), "30", Color(0.92,0.12,0.08))
+    _road_sign(Vector3(-58.0,0,82.0), "STOP", Color(0.88,0.08,0.06))
+    _construction_barrier(Vector3(70,0,8), true)
+    _construction_barrier(Vector3(76,0,8), false)
+    for i in range(5):
+        _traffic_cone(Vector3(62.0 + float(i)*2.0,0,13.0 + (0.8 if i%2==0 else 0.0)))
+    # Street furniture: benches, bins and planter boxes.
+    _bench(Vector3(5,0,5), 0.0)
+    _bench(Vector3(143,0,-137), PI/2.0)
+    _planter(Vector3(-7,0,4))
+    _planter(Vector3(136,0,-144))
+
+func _park_patch(p: Vector3, size: Vector2) -> void:
+    _box(self,p+Vector3(0,-0.04,0),Vector3(size.x,0.22,size.y),Color(0.31,0.66,0.22),false)
+    _box(self,p+Vector3(0,0.08,size.y*0.5-0.45),Vector3(size.x,0.18,0.9),Color(0.72,0.68,0.55),false)
+    for i in range(5):
+        var x := -size.x*0.38 + float(i)*size.x*0.19
+        _tree(p+Vector3(x,0,-size.y*0.25))
+        if i%2==0:
+            _planter(p+Vector3(x+1.0,0,size.y*0.22))
+    _bench(p+Vector3(-size.x*0.22,0,0),0.0)
+    _bench(p+Vector3(size.x*0.22,0,0),0.0)
+
+func _suburban_house(p: Vector3, two_story: bool) -> void:
+    var width := 13.0
+    var depth := 12.0
+    var height := 7.0 if two_story else 4.5
+    var wall := Color(0.78,0.83,0.68) if two_story else Color(0.72,0.31,0.22)
+    _box(self,Vector3(p.x,height*0.5,p.z),Vector3(width,height,depth),wall,true)
+    # Front door and framed windows on the street-facing side.
+    var front := p.z + depth*0.5 + 0.09
+    _box(self,Vector3(p.x,height*0.42,front),Vector3(1.15,2.1,0.12),Color(0.20,0.12,0.08),false)
+    var floors := 2 if two_story else 1
+    for floor_i in range(floors):
+        var wy := 1.65 + float(floor_i)*3.25
+        for side in [-1.0,1.0]:
+            var wx := p.x + side*3.65
+            _box(self,Vector3(wx,wy,front+0.02),Vector3(2.05,1.8,0.12),Color(0.94,0.88,0.72),false)
+            _box(self,Vector3(wx,wy,front+0.10),Vector3(1.65,1.4,0.08),Color(0.055,0.16,0.23),false)
+            _box(self,Vector3(wx,wy,front+0.15),Vector3(0.07,1.45,0.05),Color(0.9,0.88,0.78),false)
+            _box(self,Vector3(wx,wy,front+0.15),Vector3(1.7,0.07,0.05),Color(0.9,0.88,0.78),false)
+    # Two pitched roof slabs create a clear suburban gable silhouette.
+    var roof_mat := Color(0.96,0.22,0.08) if two_story else Color(0.91,0.43,0.18)
+    var roof_width := sqrt(pow(width*0.58,2.0)+pow(width*0.26,2.0))
+    for side in [-1.0,1.0]:
+        var panel := MeshInstance3D.new()
+        var roof_mesh := BoxMesh.new()
+        roof_mesh.size = Vector3(roof_width,0.28,depth+1.0)
+        panel.mesh = roof_mesh
+        panel.position = Vector3(p.x+side*width*0.22,height+width*0.13,p.z)
+        panel.rotation.z = side*deg_to_rad(24.0)
+        var roof_material := StandardMaterial3D.new()
+        roof_material.albedo_color = roof_mat
+        roof_material.roughness = 0.92
+        panel.material_override = roof_material
+        add_child(panel)
+    _box(self,Vector3(p.x,height+0.3,p.z),Vector3(0.75,1.2,0.8),Color(0.62,0.59,0.52),false)
+    _box(self,Vector3(p.x,height*0.5-0.18,p.z+depth*0.5+0.18),Vector3(width+0.5,0.32,0.45),Color(0.88,0.81,0.68),false)
+    # Front garden and short hedge blocks.
+    _box(self,Vector3(p.x-4.1,0.55,p.z+depth*0.5+1.5),Vector3(2.0,1.0,0.8),Color(0.20,0.47,0.13),false)
+    _box(self,Vector3(p.x+4.1,0.55,p.z+depth*0.5+1.5),Vector3(2.0,1.0,0.8),Color(0.25,0.54,0.16),false)
+
+func _gas_station(p: Vector3) -> void:
+    # Compact convenience store, canopy and two detailed fuel pumps.
+    var base := Vector3(p.x,0,p.z)
+    _box(self,base+Vector3(0,0.08,0),Vector3(19,0.2,17),Color(0.15,0.18,0.22),true)
+    _box(self,base+Vector3(-4.2,2.0,3.8),Vector3(9.0,3.8,7.0),Color(0.38,0.72,0.18),true)
+    _box(self,base+Vector3(-4.2,4.0,3.8),Vector3(9.3,0.22,7.3),Color(0.96,0.28,0.08),false)
+    _box(self,base+Vector3(-4.2,2.0,7.38),Vector3(8.7,1.45,0.12),Color(0.06,0.19,0.25),false)
+    # Flat orange canopy on teal columns.
+    _box(self,base+Vector3(4.0,4.2,-1.0),Vector3(10.0,0.38,9.0),Color(1.0,0.34,0.10),false)
+    _box(self,base+Vector3(4.0,4.0,-1.0),Vector3(10.3,0.12,9.3),Color(0.98,0.82,0.20),false)
+    for x in [-0.1,8.1]:
+        for z in [-4.3,2.3]:
+            _box(self,base+Vector3(x,2.0,z),Vector3(0.34,4.0,0.34),Color(0.04,0.48,0.47),true)
+    for i in range(2):
+        var x := 2.0+float(i)*4.0
+        _box(self,base+Vector3(x,1.0,-1.0),Vector3(1.05,1.8,0.8),Color(0.95,0.83,0.66),false)
+        _box(self,base+Vector3(x,1.25,-1.42),Vector3(0.68,0.42,0.08),Color(0.04,0.12,0.16),false)
+        _box(self,base+Vector3(x,1.85,-1.0),Vector3(0.38,0.28,0.42),Color(0.92,0.12,0.06),false)
+        _box(self,base+Vector3(x,0.16,-1.0),Vector3(1.2,0.16,0.95),Color(0.08,0.1,0.12),false)
+    _sign_board(base+Vector3(-4.2,4.65,7.65),"GAS",Color(0.96,0.20,0.07))
+
+func _workshop(p: Vector3) -> void:
+    var base := Vector3(p.x,0,p.z)
+    _box(self,base+Vector3(0,2.4,0),Vector3(17,4.8,13),Color(0.79,0.78,0.68),true)
+    _box(self,base+Vector3(0,4.95,0),Vector3(17.6,0.3,13.6),Color(0.25,0.29,0.32),false)
+    _box(self,base+Vector3(0,1.55,6.62),Vector3(5.2,3.0,0.18),Color(0.88,0.20,0.06),false)
+    for y in range(6):
+        _box(self,base+Vector3(0,0.25+float(y)*0.48,6.75),Vector3(5.0,0.055,0.06),Color(0.52,0.10,0.035),false)
+    _box(self,base+Vector3(-5.3,2.0,6.62),Vector3(3.0,2.4,0.14),Color(0.05,0.15,0.22),false)
+    _box(self,base+Vector3(-5.3,2.0,6.72),Vector3(2.6,1.8,0.06),Color(0.18,0.42,0.52),false)
+    _sign_board(base+Vector3(0,5.55,6.8),"AUTO",Color(0.96,0.32,0.08))
+    # Tyres and oil drums make the workshop read as a working garage.
+    for i in range(3):
+        var tire := MeshInstance3D.new()
+        var torus := TorusMesh.new()
+        torus.inner_radius = 0.28
+        torus.outer_radius = 0.48
+        tire.mesh = torus
+        tire.position = base+Vector3(-6.5+float(i)*1.0,0.5,8.0)
+        tire.rotation.x = PI/2.0
+        var rubber := StandardMaterial3D.new()
+        rubber.albedo_color = Color(0.035,0.04,0.045)
+        tire.material_override = rubber
+        add_child(tire)
+
+func _bus_stop(p: Vector3, rotated: bool) -> void:
+    var shelter := Node3D.new()
+    shelter.position = p
+    if rotated:
+        shelter.rotation.y = PI/2.0
+    add_child(shelter)
+    _box(shelter,Vector3(0,1.35,0),Vector3(4.8,0.12,1.8),Color(0.12,0.17,0.2),false)
+    _box(shelter,Vector3(0,2.55,0),Vector3(4.8,0.12,1.8),Color(0.16,0.2,0.23),false)
+    for x in [-2.2,2.2]:
+        _box(shelter,Vector3(x,1.95,-0.78),Vector3(0.12,1.2,0.12),Color(0.11,0.15,0.18),false)
+        _box(shelter,Vector3(x,1.95,0.78),Vector3(0.12,1.2,0.12),Color(0.11,0.15,0.18),false)
+    _box(shelter,Vector3(0,1.95,-0.78),Vector3(4.3,1.15,0.06),Color(0.24,0.55,0.62,0.48),false)
+    _box(shelter,Vector3(0,0.58,0.35),Vector3(3.2,0.18,0.72),Color(0.16,0.18,0.2),false)
+    _sign_board(shelter,Vector3(-2.7,2.0,0),"BUS",Color(0.06,0.45,0.62))
+
+func _road_sign(p: Vector3, label: String, tint: Color) -> void:
+    _box(self,p+Vector3(0,1.25,0),Vector3(0.12,2.5,0.12),Color(0.16,0.18,0.19),false)
+    _box(self,p+Vector3(0,2.65,0),Vector3(0.95,0.9,0.12),Color(0.94,0.94,0.87),false)
+    _box(self,p+Vector3(0,2.65,0.08),Vector3(0.76,0.7,0.04),tint,false)
+    _sign_board(p+Vector3(0,2.65,0.12),label,tint)
+
+func _sign_board(parent: Variant, p: Vector3, label: String, tint: Color) -> void:
+    var root := parent as Node3D
+    var board := Label3D.new()
+    board.text = label
+    board.font_size = 48
+    board.pixel_size = 0.012
+    board.position = p+Vector3(0,0.0,0.15)
+    board.modulate = Color.WHITE
+    board.outline_size = 8
+    root.add_child(board)
+
+func _traffic_cone(p: Vector3) -> void:
+    var cone := MeshInstance3D.new()
+    var mesh := CylinderMesh.new()
+    mesh.top_radius = 0.04
+    mesh.bottom_radius = 0.36
+    mesh.height = 0.82
+    mesh.radial_segments = 6
+    cone.mesh = mesh
+    cone.position = p+Vector3(0,0.42,0)
+    var orange := StandardMaterial3D.new()
+    orange.albedo_color = Color(1.0,0.28,0.035)
+    cone.material_override = orange
+    add_child(cone)
+    _box(self,p+Vector3(0,0.06,0),Vector3(0.72,0.12,0.72),Color(0.96,0.92,0.82),false)
+
+func _construction_barrier(p: Vector3, blue_white: bool) -> void:
+    var base := Color(0.08,0.24,0.62) if blue_white else Color(0.92,0.19,0.045)
+    _box(self,p+Vector3(0,0.68,0),Vector3(3.8,1.25,0.35),Color(0.92,0.91,0.82),false)
+    for i in range(4):
+        _box(self,p+Vector3(-1.35+float(i)*0.9,0.68,0.2),Vector3(0.42,1.3,0.08),base,false)
+    for x in [-1.65,1.65]:
+        _box(self,p+Vector3(x,0.22,0),Vector3(0.25,0.42,0.55),Color(0.14,0.16,0.17),false)
+
+func _bench(p: Vector3, angle: float) -> void:
+    var root := Node3D.new()
+    root.position = p
+    root.rotation.y = angle
+    add_child(root)
+    _box(root,Vector3(0,0.65,0),Vector3(2.2,0.16,0.65),Color(0.42,0.22,0.10),false)
+    _box(root,Vector3(0,1.15,-0.26),Vector3(2.2,0.9,0.14),Color(0.42,0.22,0.10),false)
+    for x in [-0.85,0.85]:
+        _box(root,Vector3(x,0.3,0),Vector3(0.12,0.6,0.48),Color(0.12,0.14,0.16),false)
+
+func _planter(p: Vector3) -> void:
+    _box(self,p+Vector3(0,0.28,0),Vector3(1.5,0.56,1.5),Color(0.52,0.42,0.30),false)
+    _box(self,p+Vector3(0,0.58,0),Vector3(1.3,0.12,1.3),Color(0.18,0.48,0.14),false)
+    for i in range(4):
+        var flower := MeshInstance3D.new()
+        var blossom := SphereMesh.new()
+        blossom.radius = 0.16
+        blossom.height = 0.28
+        flower.mesh = blossom
+        flower.position = p+Vector3(-0.4+float(i)*0.27,0.82,0.0)
+        var petal := StandardMaterial3D.new()
+        petal.albedo_color = [Color(1.0,0.32,0.18),Color(1.0,0.78,0.18),Color(0.9,0.88,0.72),Color(0.75,0.35,0.75)][i]
+        flower.material_override = petal
+        add_child(flower)
+
 
 func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
