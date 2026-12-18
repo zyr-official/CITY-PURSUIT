@@ -109,9 +109,10 @@ func _ready() -> void:
     pickups.call("setup", self, player)
     _menu()
     _pause_world(true)
-    if OS.has_feature("mobile"):
-        graphics_high = false
-        _apply_graphics_quality()
+    # Start on the highest complete preset on every device. The adaptive
+    # monitor can step down only when sustained frame rate requires it.
+    graphics_high = true
+    _apply_graphics_quality()
     title_label.text = "CITY PURSUIT"
     message_label.text = "OPEN WORLD  •  HIGH-SPEED CHASES\nBuild your garage. Escape the patrol. Own the streets."
     start_button.text = "START CHASE"
@@ -133,8 +134,10 @@ func _apply_mobile_visibility_budget() -> void:
         var bounds := mesh_instance.mesh.get_aabb()
         var largest_axis := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
         if largest_axis <= 12.0:
-            mesh_instance.visibility_range_end = 145.0
-            mesh_instance.visibility_range_end_margin = 10.0
+            # Small street props stay shadow-free to protect mobile frame time,
+            # while the high preset keeps them visible farther into the city.
+            mesh_instance.visibility_range_end = 220.0 if graphics_high else 145.0
+            mesh_instance.visibility_range_end_margin = 14.0 if graphics_high else 10.0
             mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             hidden_meshes += 1
     print("Mobile visibility budget applied to ", hidden_meshes, " small meshes.")
@@ -1407,21 +1410,31 @@ func _apply_graphics_quality() -> void:
     # Mobile LOW is a balanced preset, not a completely unlit scene:
     # retain one short-range sun shadow and 2x MSAA for readable depth/edges.
     if is_instance_valid(world_environment) and world_environment.environment != null:
-        world_environment.environment.glow_enabled = graphics_high and not mobile_device
-        # Screen-space reflections are intentionally disabled for this
-        # compatibility-renderer mobile game; they cost GPU time for little gain.
-        world_environment.environment.ssr_enabled = false
+        var env := world_environment.environment
+        env.glow_enabled = graphics_high
+        env.glow_intensity = 0.32 if mobile_device else 0.48
+        env.glow_strength = 0.55 if mobile_device else 0.72
+        env.glow_bloom = 0.08
+        env.ssr_enabled = false
+        env.tonemap_mode = Environment.TONE_MAPPER_ACES
+        env.adjustment_enabled = true
+        env.adjustment_brightness = 1.015
+        env.adjustment_contrast = 1.07
+        env.adjustment_saturation = 1.08
     if is_instance_valid(sun_light):
         sun_light.shadow_enabled = graphics_high or mobile_device
-        sun_light.directional_shadow_max_distance = 82.0 if graphics_high and not mobile_device else (52.0 if mobile_device else 38.0)
+        sun_light.directional_shadow_max_distance = 96.0 if graphics_high and not mobile_device else (82.0 if graphics_high else (52.0 if mobile_device else 38.0))
+        sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if graphics_high else DirectionalLight3D.SHADOW_ORTHOGONAL
     if mobile_device:
-        get_viewport().msaa_3d = Viewport.MSAA_2X
+        # 2x MSAA is the best quality/performance balance for the GLES
+        # compatibility renderer on a wide range of Android GPUs.
+        get_viewport().msaa_3d = Viewport.MSAA_2X if graphics_high else Viewport.MSAA_DISABLED
     else:
         get_viewport().msaa_3d = Viewport.MSAA_4X if graphics_high else Viewport.MSAA_DISABLED
     if is_instance_valid(graphics_button):
-        graphics_button.text = "GFX: HIGH" if graphics_high else ("GFX: BALANCED" if mobile_device else "GFX: LOW")
+        graphics_button.text = "GFX: HIGH" if graphics_high else "GFX: PERFORMANCE"
     if is_instance_valid(quality_menu_button):
-        quality_menu_button.text = "GRAPHICS: HIGH" if graphics_high else ("GRAPHICS: BALANCED" if mobile_device else "GRAPHICS: LOW")
+        quality_menu_button.text = "GRAPHICS: HIGH" if graphics_high else "GRAPHICS: PERFORMANCE"
 
 func _quality_monitor(delta: float) -> void:
     if not auto_quality:
