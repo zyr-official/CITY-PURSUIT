@@ -11,6 +11,8 @@ var nav_ready := false
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_clock := 0.0
+const WORLD_HALF := 280.0
+const WORLD_SIZE := 560.0
 
 func _ready() -> void:
     nav.region = Rect2i(0, 0, 113, 113)
@@ -38,11 +40,12 @@ func _physics_process(delta: float) -> void:
         _ready()
     if not is_instance_valid(target):
         return
+    var chase_target := _nearest_target_image(target.global_position, global_position)
     path_timer -= delta
     if path_timer <= 0.0:
         _refresh_path()
         path_timer = 0.7
-    var destination := target.global_position
+    var destination := chase_target
     if path_index < path_points.size():
         var p := path_points[path_index]
         destination = Vector3(p.x, global_position.y, p.y)
@@ -56,11 +59,13 @@ func _physics_process(delta: float) -> void:
         return
     var desired := atan2(-to_goal.x, -to_goal.z)
     rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
-    var gap := global_position.distance_to(target.global_position)
+    var gap := global_position.distance_to(chase_target)
     var speed := clampf(chase_speed + gap * 0.035, 27.0, 38.0)
     velocity = -global_transform.basis.z * speed
     velocity.y = -0.5
     move_and_slide()
+    if _wrap_own_position():
+        path_timer = 0.0
 
 
 func _make_beacon(local_pos: Vector3, tint: Color) -> OmniLight3D:
@@ -77,7 +82,7 @@ func _refresh_path() -> void:
     if not nav_ready:
         return
     var start := _nearest_road_id(global_position)
-    var finish := _nearest_road_id(target.global_position)
+    var finish := _nearest_road_id(_nearest_target_image(target.global_position, global_position))
     var ids := nav.get_id_path(start, finish)
     path_points.clear()
     path_index = 0
@@ -96,3 +101,37 @@ func _nearest_road_id(pos: Vector3) -> Vector2i:
     if dz > 8.0:
         z = clampi(roundi((roundf(wz / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
     return Vector2i(x, z)
+
+
+func _nearest_target_image(target_pos: Vector3, from_pos: Vector3) -> Vector3:
+    var result := target_pos
+    var dx := result.x - from_pos.x
+    var dz := result.z - from_pos.z
+    if dx > WORLD_HALF:
+        result.x -= WORLD_SIZE
+    elif dx < -WORLD_HALF:
+        result.x += WORLD_SIZE
+    if dz > WORLD_HALF:
+        result.z -= WORLD_SIZE
+    elif dz < -WORLD_HALF:
+        result.z += WORLD_SIZE
+    return result
+
+func _wrap_own_position() -> bool:
+    var p := global_position
+    var changed := false
+    if p.x >= WORLD_HALF:
+        p.x -= WORLD_SIZE
+        changed = true
+    elif p.x < -WORLD_HALF:
+        p.x += WORLD_SIZE
+        changed = true
+    if p.z >= WORLD_HALF:
+        p.z -= WORLD_SIZE
+        changed = true
+    elif p.z < -WORLD_HALF:
+        p.z += WORLD_SIZE
+        changed = true
+    if changed:
+        global_position = p
+    return changed
