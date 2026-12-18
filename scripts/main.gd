@@ -681,6 +681,39 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
             _box(self,p+Vector3(roof_x+1.4,roof_y+1.5,roof_z),Vector3(0.08,1.5,0.08),Color(0.22,0.25,0.27),false)
             _box(self,p+Vector3(roof_x+1.4,roof_y+2.18,roof_z),Vector3(0.85,0.07,0.07),Color(0.22,0.25,0.27),false)
 
+    # Stronger arcade-readable architecture: projecting shop canopies, vertical piers,
+    # window boxes and occasional fire-escape balconies on the street-facing facade.
+    var facade_front := s.z/2.0+0.34
+    var pier_color := tint.darkened(0.18)
+    for pier_x in [-s.x*0.43,s.x*0.43]:
+        _box(self,p+Vector3(pier_x,0,facade_front),Vector3(0.28,s.y-0.8,0.22),pier_color,false)
+    if s.y > 9.0:
+        var awning_color := [Color(0.82,0.16,0.08),Color(0.08,0.34,0.48),Color(0.16,0.42,0.24)][rng.randi_range(0,2)]
+        var awning_y := -s.y/2.0+3.0
+        _box(self,p+Vector3(0,awning_y,facade_front+0.42),Vector3(minf(s.x*0.82,15.0),0.18,1.05),awning_color,false)
+        for stripe_i in range(7):
+            var stripe_x := -minf(s.x*0.37,6.2)+float(stripe_i)*minf(s.x*0.74,12.4)/6.0
+            _box(self,p+Vector3(stripe_x,awning_y-0.14,facade_front+0.88),Vector3(0.12,0.32,0.08),Color(0.96,0.88,0.68),false)
+        # Recessed shop glazing and a bright door handle give the ground floor scale.
+        _box(self,p+Vector3(-s.x*0.22,-s.y/2.0+1.35,facade_front+0.2),Vector3(2.2,2.1,0.08),Color(0.035,0.12,0.17),false)
+        _box(self,p+Vector3(-s.x*0.22+0.78,-s.y/2.0+1.35,facade_front+0.27),Vector3(0.045,1.9,0.035),Color(0.72,0.78,0.76),false)
+        _box(self,p+Vector3(-s.x*0.22+0.92,-s.y/2.0+1.3,facade_front+0.31),Vector3(0.055,0.22,0.045),Color(0.94,0.72,0.25),false)
+    if s.y > 15.0 and rng.randf() > 0.3:
+        var balcony_floor := rng.randi_range(1,maxi(1,floors-1))
+        var balcony_y := p.y-s.y/2.0+2.25+float(balcony_floor)*3.5
+        var balcony_w := minf(s.x*0.48,6.8)
+        _box(self,p+Vector3(0,balcony_y-0.78,facade_front+0.68),Vector3(balcony_w,0.16,1.15),Color(0.62,0.65,0.62),false)
+        _box(self,p+Vector3(0,balcony_y-0.22,facade_front+1.22),Vector3(balcony_w,0.1,0.1),Color(0.12,0.16,0.18),false)
+        for rail_i in range(7):
+            _box(self,p+Vector3(-balcony_w*0.46+float(rail_i)*balcony_w*0.153,balcony_y-0.5,facade_front+1.22),Vector3(0.055,0.48,0.055),Color(0.12,0.16,0.18),false)
+    # A few projecting AC condensers and drain pipes break up large flat walls.
+    if s.y > 12.0 and rng.randf() > 0.25:
+        for ac_i in range(2):
+            var ac_y := p.y-s.y/2.0+4.0+float(ac_i)*5.5
+            _box(self,p+Vector3(s.x/2.0+0.34,ac_y,-s.z*0.25),Vector3(0.55,0.72,1.0),Color(0.66,0.72,0.73),false)
+            _box(self,p+Vector3(s.x/2.0+0.64,ac_y,-s.z*0.25),Vector3(0.07,0.5,0.72),Color(0.24,0.31,0.34),false)
+        _box(self,p+Vector3(-s.x/2.0-0.18,0.0,s.z/2.0+0.32),Vector3(0.09,s.y-0.6,0.09),Color(0.36,0.39,0.37),false)
+
 func _tree(p: Vector3) -> void:
     # Layered low-poly foliage, visible roots and branching silhouettes.
     var trunk := MeshInstance3D.new()
