@@ -781,6 +781,27 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
         stripe_mat.albedo_color = Color(0.9, 0.92, 0.94)
         stripe_mat.metallic = 0.25
         _box_mat(c, Vector3(0, 0.55, 0.0), Vector3(2.02, 0.12, 3.1), stripe_mat)
+        # Readable side livery on both doors makes the imported sedan clearly
+        # identifiable as a patrol car from the elevated chase camera.
+        for side in [-1.0, 1.0]:
+            var door_mark := Label3D.new()
+            door_mark.text = "POLICE"
+            door_mark.font_size = 34
+            door_mark.pixel_size = 0.009
+            door_mark.position = Vector3(side * 1.035, 0.88, 0.0)
+            door_mark.rotation.y = PI * 0.5 * side
+            door_mark.modulate = Color("#152B43")
+            door_mark.outline_size = 7
+            door_mark.outline_modulate = Color("#F4F4EF")
+            c.add_child(door_mark)
+        var rear_number := Label3D.new()
+        rear_number.text = "911"
+        rear_number.font_size = 26
+        rear_number.pixel_size = 0.008
+        rear_number.position = Vector3(0.0, 0.88, 2.22)
+        rear_number.rotation.y = PI
+        rear_number.modulate = Color("#152B43")
+        c.add_child(rear_number)
 
     add_child(c)
     return c
