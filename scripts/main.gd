@@ -16,6 +16,12 @@ var message_label: Label
 var start_button: Button
 var state := "ready"
 var clock := 0.0
+var objective_label: Label
+var cash_label: Label
+var cash := 0
+var mission_index := 0
+var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
+var checkpoint_marker: MeshInstance3D
 
 func _ready() -> void:
     rng.randomize()
@@ -23,6 +29,7 @@ func _ready() -> void:
     _environment()
     _city()
     _vehicles()
+    _mission_setup()
     _camera()
     _hud()
     _menu()
@@ -38,12 +45,14 @@ func _process(delta: float) -> void:
     speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
+    _mission_tick()
     var d: float = player.global_position.distance_to(police.global_position)
     police_label.text = "POLICE %dm" % int(d)
     var stars := 1
     if d < 38.0: stars = 2
     if d < 20.0: stars = 3
     info_label.text = "WANTED " + "★".repeat(stars) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
+    cash_label.text = "$ %d" % cash
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
         _pause_world(true)
@@ -311,6 +320,13 @@ func _hud() -> void:
     layer.add_child(rp)
     health_label=_label(rp,Vector2(10,8),14,"CAR 100%")
     nitro_label=_label(rp,Vector2(10,37),14,"NITRO 100%")
+    cash_label=_label(rp,Vector2(10,57),14,"$ 0")
+    var objective_panel := ColorRect.new()
+    objective_panel.color = Color(0.015,0.025,0.045,0.78)
+    objective_panel.position = Vector2(14,132)
+    objective_panel.size = Vector2(300,42)
+    layer.add_child(objective_panel)
+    objective_label = _label(objective_panel,Vector2(12,9),15,"MISSION: REACH CHECKPOINT 1/6")
     var pause:=Button.new()
     pause.text="Ⅱ"; pause.position=Vector2(850,105); pause.size=Vector2(82,56)
     layer.add_child(pause); pause.pressed.connect(_pause)
@@ -367,6 +383,44 @@ func _menu() -> void:
     var restart:=Button.new()
     restart.text="RESTART"; restart.custom_minimum_size=Vector2(0,48)
     box.add_child(restart); restart.pressed.connect(_restart)
+
+func _mission_setup() -> void:
+    checkpoint_marker = MeshInstance3D.new()
+    var ring := TorusMesh.new()
+    ring.inner_radius = 3.2
+    ring.outer_radius = 4.0
+    ring.rings = 24
+    ring.ring_segments = 12
+    checkpoint_marker.mesh = ring
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.08,0.9,1.0,0.9)
+    mat.emission_enabled = true
+    mat.emission = Color(0.02,0.65,1.0) * 2.2
+    mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    checkpoint_marker.material_override = mat
+    add_child(checkpoint_marker)
+    _mission_place_marker()
+
+func _mission_place_marker() -> void:
+    if not is_instance_valid(checkpoint_marker):
+        return
+    checkpoint_marker.global_position = mission_points[mission_index] + Vector3(0,1.6,0)
+
+func _mission_tick() -> void:
+    if not is_instance_valid(player) or not is_instance_valid(checkpoint_marker):
+        return
+    checkpoint_marker.rotate_y(0.85 * get_process_delta_time())
+    var target := mission_points[mission_index]
+    var flat_player := Vector2(player.global_position.x, player.global_position.z)
+    var flat_target := Vector2(target.x,target.z)
+    if flat_player.distance_to(flat_target) < 8.0:
+        cash += 250
+        mission_index += 1
+        if mission_index >= mission_points.size():
+            mission_index = 0
+            cash += 1500
+        _mission_place_marker()
+        objective_label.text = "MISSION: CHECKPOINT %d/%d  •  REWARD $250" % [mission_index+1,mission_points.size()]
 
 func _start() -> void:
     if state=="busted":
