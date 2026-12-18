@@ -3,8 +3,8 @@ const BLOCK := 70.0
 const RADIUS := 2
 const ROAD := 17.0
 var rng := RandomNumberGenerator.new()
-var player: CharacterBody3D
-var police: CharacterBody3D
+var player
+var police
 var speed_label: Label
 var police_label: Label
 var info_label: Label
