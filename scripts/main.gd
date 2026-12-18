@@ -81,6 +81,12 @@ func _environment() -> void:
     env.ambient_light_color = Color(0.58,0.66,0.78)
     env.ambient_light_energy = 0.85
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.glow_enabled = true
+    env.glow_intensity = 0.28
+    env.glow_strength = 0.72
+    env.adjustment_enabled = true
+    env.adjustment_saturation = 1.12
+    env.adjustment_contrast = 1.06
     env.fog_enabled = true
     env.fog_light_color = Color(0.3,0.38,0.48)
     env.fog_density = 0.0008
@@ -107,6 +113,16 @@ func _city() -> void:
             var a := float(n)*20.0
             _box(self, Vector3(p,0.015,a), Vector3(0.14,0.025,6), Color(0.88,0.8,0.58), false)
             _box(self, Vector3(a,0.015,p), Vector3(6,0.025,0.14), Color(0.88,0.8,0.58), false)
+    # High-contrast pedestrian crossings at every junction.
+    for ix in range(-RADIUS, RADIUS+1):
+        for iz in range(-RADIUS, RADIUS+1):
+            var cx := float(ix) * BLOCK
+            var cz := float(iz) * BLOCK
+            for stripe in range(7):
+                var offset := -6.0 + float(stripe) * 2.0
+                for side in [-1.0, 1.0]:
+                    _box(self, Vector3(cx + offset, 0.025, cz + side * 10.0), Vector3(0.85, 0.035, 3.2), Color(0.78,0.81,0.82), false)
+                    _box(self, Vector3(cx + side * 10.0, 0.025, cz + offset), Vector3(3.2, 0.035, 0.85), Color(0.78,0.81,0.82), false)
     var palette := [Color(0.25,0.29,0.34),Color(0.34,0.31,0.28),Color(0.22,0.27,0.33),Color(0.38,0.36,0.33),Color(0.27,0.32,0.34)]
     for bx in range(-RADIUS,RADIUS):
         for bz in range(-RADIUS,RADIUS):
@@ -126,6 +142,16 @@ func _city() -> void:
                             var wc := Color(0.5,0.72,0.85) if rng.randf()>0.3 else Color(0.95,0.68,0.3)
                             _box(self,Vector3(pos.x+side*(w/2+0.025),pos.y-h/2+floor_i*4.5,pos.z),Vector3(0.05,1.3,2.4),wc,false)
                             _box(self,Vector3(pos.x,pos.y-h/2+floor_i*4.5,pos.z+side*(dep/2+0.025)),Vector3(2.4,1.3,0.05),wc,false)
+                        # Facade bands and window sills add architectural depth.
+                        var band_y := pos.y - h/2 + floor_i * 4.5 - 1.0
+                        var band_mat := Color(0.12,0.15,0.18) if floor_i % 2 == 0 else Color(0.48,0.49,0.47)
+                        _box(self, Vector3(pos.x,band_y,pos.z), Vector3(w+0.18,0.12,dep+0.18), band_mat, false)
+                        for side in [-1.0,1.0]:
+                            _box(self, Vector3(pos.x+side*(w/2+0.12),pos.y-h/2+floor_i*4.5-0.72,pos.z), Vector3(0.22,0.12,2.8), Color(0.22,0.25,0.28), false)
+                            _box(self, Vector3(pos.x,pos.y-h/2+floor_i*4.5-0.72,pos.z+side*(dep/2+0.12)), Vector3(2.8,0.12,0.22), Color(0.22,0.25,0.28), false)
+                    # Rooftop parapet and service unit.
+                    _box(self, pos+Vector3(0,h/2+0.32,0), Vector3(w+0.5,0.48,dep+0.5), Color(0.16,0.18,0.2), false)
+                    _box(self, pos+Vector3(0,h/2+0.78,0), Vector3(w*0.32,0.42,dep*0.28), Color(0.25,0.27,0.29), false)
             if (bx+bz)%2==0:
                 _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.13,0.24,0.16),false)
                 _tree(Vector3(cx-3,0,cz-3)); _tree(Vector3(cx+3,0,cz+3))
