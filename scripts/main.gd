@@ -2,6 +2,7 @@ extends Node3D
 const BLOCK := 70.0
 const RADIUS := 3
 const ROAD := 17.0
+const WORLD_SIZE := 560.0
 var rng := RandomNumberGenerator.new()
 var player
 var police
@@ -27,6 +28,7 @@ var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROA
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
 var asphalt_material: ShaderMaterial
+var static_world_body: StaticBody3D
 var day_clock := 0.0
 var escape_timer := 0.0
 
