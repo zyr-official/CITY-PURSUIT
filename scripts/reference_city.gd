@@ -15,28 +15,28 @@ func _build_loop_road(world: Node3D) -> void:
     var curb := _mat(Color(0.68, 0.66, 0.58))
     var lane := _mat(Color(0.93, 0.88, 0.69))
     # Four connected sides form a continuous closed route around the city.
-    _box(world, Vector3(0, -0.10, -245), Vector3(490, 0.22, 17), asphalt, true)
-    _box(world, Vector3(0, -0.10, 245), Vector3(490, 0.22, 17), asphalt, true)
-    _box(world, Vector3(-245, -0.10, 0), Vector3(17, 0.22, 490), asphalt, true)
-    _box(world, Vector3(245, -0.10, 0), Vector3(17, 0.22, 490), asphalt, true)
+    _box(world, Vector3(0, -0.10, -210), Vector3(420, 0.22, 17), asphalt, true)
+    _box(world, Vector3(0, -0.10, 210), Vector3(420, 0.22, 17), asphalt, true)
+    _box(world, Vector3(-210, -0.10, 0), Vector3(17, 0.22, 420), asphalt, true)
+    _box(world, Vector3(210, -0.10, 0), Vector3(17, 0.22, 420), asphalt, true)
     for side in [-1.0, 1.0]:
-        _box(world, Vector3(0, 0.015, -245 + side * 10.1), Vector3(490, 0.12, 1.1), curb, false)
-        _box(world, Vector3(0, 0.015, 245 + side * 10.1), Vector3(490, 0.12, 1.1), curb, false)
-        _box(world, Vector3(-245 + side * 10.1, 0.015, 0), Vector3(1.1, 0.12, 490), curb, false)
-        _box(world, Vector3(245 + side * 10.1, 0.015, 0), Vector3(1.1, 0.12, 490), curb, false)
+        _box(world, Vector3(0, 0.015, -210 + side * 10.1), Vector3(420, 0.12, 1.1), curb, false)
+        _box(world, Vector3(0, 0.015, 210 + side * 10.1), Vector3(420, 0.12, 1.1), curb, false)
+        _box(world, Vector3(-210 + side * 10.1, 0.015, 0), Vector3(1.1, 0.12, 420), curb, false)
+        _box(world, Vector3(210 + side * 10.1, 0.015, 0), Vector3(1.1, 0.12, 420), curb, false)
     # Broken centre markings; corners remain clear for smooth turns.
-    for t in range(-22, 23):
+    for t in range(-18, 19):
         var a := float(t) * 10.0
-        if absf(a) < 205.0:
-            _box(world, Vector3(a, 0.035, -245), Vector3(4.0, 0.035, 0.16), lane, false)
-            _box(world, Vector3(a, 0.035, 245), Vector3(4.0, 0.035, 0.16), lane, false)
-            _box(world, Vector3(-245, 0.035, a), Vector3(0.16, 0.035, 4.0), lane, false)
-            _box(world, Vector3(245, 0.035, a), Vector3(0.16, 0.035, 4.0), lane, false)
+        if absf(a) < 175.0:
+            _box(world, Vector3(a, 0.035, -210), Vector3(4.0, 0.035, 0.16), lane, false)
+            _box(world, Vector3(a, 0.035, 210), Vector3(4.0, 0.035, 0.16), lane, false)
+            _box(world, Vector3(-210, 0.035, a), Vector3(0.16, 0.035, 4.0), lane, false)
+            _box(world, Vector3(210, 0.035, a), Vector3(0.16, 0.035, 4.0), lane, false)
 
 func _build_greenery(world: Node3D) -> void:
     # Four landscaped corner parks, with oak, fir and willow silhouettes.
     for corner in [Vector2(-1,-1), Vector2(1,-1), Vector2(-1,1), Vector2(1,1)]:
-        var c := Vector3(corner.x * 213.0, 0.0, corner.y * 213.0)
+        var c := Vector3(corner.x * 245.0, 0.0, corner.y * 245.0)
         _box(world, c + Vector3(0,-0.025,0), Vector3(35,0.12,30), _mat(Color(0.43,0.68,0.25)), false)
         _tree(world, c + Vector3(-10,0,-6), 0)
         _tree(world, c + Vector3(0,0,7), 1)
@@ -46,10 +46,10 @@ func _build_greenery(world: Node3D) -> void:
         _flower_patch(world, c + Vector3(-12,0,9))
     # Short rows of hedges and planters soften the residential blocks.
     for x in [-175.0, -105.0, -35.0, 35.0, 105.0, 175.0]:
-        _hedge(world, Vector3(x,0,-190), Vector3(8,1.0,1.25))
-        _hedge(world, Vector3(x,0,190), Vector3(8,1.0,1.25))
-        _planter(world, Vector3(x+12,0,-190))
-        _planter(world, Vector3(x-12,0,190))
+        _hedge(world, Vector3(x,0,-232), Vector3(8,1.0,1.25))
+        _hedge(world, Vector3(x,0,232), Vector3(8,1.0,1.25))
+        _planter(world, Vector3(x+12,0,-232))
+        _planter(world, Vector3(x-12,0,232))
 
 func _tree(world: Node3D, p: Vector3, kind: int) -> void:
     var root := Node3D.new()
