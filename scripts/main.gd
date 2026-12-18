@@ -347,7 +347,7 @@ func _street_details() -> void:
 
 func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
     # Main collision volume and saturated, clean low-poly walls.
-    _box(self,p,s,tint,true)
+    _building_box(p,s,tint)
     var roof_colors := [Color(0.96,0.91,0.78),Color(0.95,0.38,0.16),Color(0.22,0.29,0.34)]
     var roof: Color = roof_colors[rng.randi_range(0,roof_colors.size()-1)]
     _box(self,p+Vector3(0,s.y/2.0+0.12,0),Vector3(s.x+0.65,0.24,s.z+0.65),roof,false)
