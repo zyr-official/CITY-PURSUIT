@@ -26,6 +26,7 @@ var progression: Node
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
+var asphalt_material: ShaderMaterial
 var day_clock := 0.0
 var escape_timer := 0.0
 
@@ -33,6 +34,7 @@ func _ready() -> void:
     rng.randomize()
     _input_setup()
     _environment()
+    _make_asphalt_material()
     _city()
     _street_details()
     _vehicles()
@@ -131,11 +133,27 @@ func _environment() -> void:
     add_child(sun)
     _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.11,0.16,0.13), true)
 
+
+func _make_asphalt_material() -> void:
+    var shader := load("res://shaders/asphalt.gdshader") as Shader
+    if shader == null:
+        return
+    asphalt_material = ShaderMaterial.new()
+    asphalt_material.shader = shader
+    asphalt_material.set_shader_parameter("road_tint", Color(0.115, 0.125, 0.14))
+
+func _road_box(p: Vector3, s: Vector3) -> void:
+    var road := _box(self, p, s, Color(0.055,0.065,0.078), true)
+    if asphalt_material != null:
+        var mesh_instance := road.find_child("MeshInstance3D", true, false) as MeshInstance3D
+        if mesh_instance != null:
+            mesh_instance.material_override = asphalt_material
+
 func _city() -> void:
     for i in range(-RADIUS,RADIUS+1):
         var p := float(i)*BLOCK
-        _box(self, Vector3(p,-0.12,0), Vector3(ROAD,0.22,560), Color(0.055,0.065,0.078), true)
-        _box(self, Vector3(0,-0.12,p), Vector3(560,0.22,ROAD), Color(0.055,0.065,0.078), true)
+        _road_box(Vector3(p,-0.12,0), Vector3(ROAD,0.22,560))
+        _road_box(Vector3(0,-0.12,p), Vector3(560,0.22,ROAD))
         _box(self, Vector3(p-10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(p+10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(0,0,p-10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
