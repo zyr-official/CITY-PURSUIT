@@ -6,8 +6,11 @@ var wheel_nodes: Array[Node3D] = []
 var moving_speed := 0.0
 var obstacle_check_timer := 0.0
 var obstacle_speed_factor := 1.0
+var intersection_cooldown := 0.0
+var traffic_rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+    traffic_rng.randomize()
     _face_direction()
     for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
         var wheel := find_child(wheel_name, true, false) as Node3D
@@ -17,6 +20,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
     if travel_direction.length_squared() < 0.5:
         travel_direction = Vector3(0, 0, -1)
+    intersection_cooldown = maxf(0.0, intersection_cooldown - delta)
+    _consider_intersection_turn()
     look_at(global_position + travel_direction, Vector3.UP)
     obstacle_check_timer -= delta
     if obstacle_check_timer <= 0.0:
@@ -58,3 +63,23 @@ func _physics_process(delta: float) -> void:
 func _face_direction() -> void:
     if travel_direction.length_squared() > 0.5:
         look_at(global_position + travel_direction, Vector3.UP)
+
+func _consider_intersection_turn() -> void:
+    if intersection_cooldown > 0.0:
+        return
+    var grid_x := roundf(global_position.x / 70.0) * 70.0
+    var grid_z := roundf(global_position.z / 70.0) * 70.0
+    var at_crossing := false
+    if absf(travel_direction.x) > 0.5:
+        at_crossing = absf(global_position.x - grid_x) < 2.4 and absf(global_position.z - grid_z) < 8.5
+    else:
+        at_crossing = absf(global_position.z - grid_z) < 2.4 and absf(global_position.x - grid_x) < 8.5
+    if not at_crossing:
+        return
+    # Most traffic continues straight; a smaller share turns at junctions.
+    var choice := traffic_rng.randi_range(0, 9)
+    if choice <= 1:
+        travel_direction = Vector3(-travel_direction.z, 0.0, travel_direction.x)
+    elif choice <= 3:
+        travel_direction = Vector3(travel_direction.z, 0.0, -travel_direction.x)
+    intersection_cooldown = 2.8
