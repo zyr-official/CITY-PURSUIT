@@ -10,6 +10,7 @@ var steering_visual := 0.0
 var max_speed_bonus := 0.0
 var acceleration_bonus := 0.0
 var wheel_nodes: Array[Node3D] = []
+var wheel_base_yaws: Array[float] = []
 var vehicle_visual: Node3D
 var visual_roll := 0.0
 var visual_pitch := 0.0
@@ -121,10 +122,12 @@ func enable_player_effects() -> void:
 func _refresh_vehicle_visual() -> void:
     vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
     wheel_nodes.clear()
+    wheel_base_yaws.clear()
     for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
         var wheel := find_child(wheel_name, true, false) as Node3D
         if wheel != null:
             wheel_nodes.append(wheel)
+            wheel_base_yaws.append(wheel.rotation.y)
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
@@ -195,8 +198,13 @@ func _physics_process(delta: float) -> void:
     if is_instance_valid(vehicle_visual):
         vehicle_visual.rotation.z = visual_roll
         vehicle_visual.rotation.x = visual_pitch
-    for wheel in wheel_nodes:
+    for i in range(wheel_nodes.size()):
+        var wheel := wheel_nodes[i]
+        if not is_instance_valid(wheel):
+            continue
         wheel.rotate_x(-current_speed * delta / 0.37)
+        if i < 2 and i < wheel_base_yaws.size():
+            wheel.rotation.y = wheel_base_yaws[i] + steering_visual * 0.42
 
     velocity.x = forward.x * current_speed + right.x * lateral_speed
     velocity.z = forward.z * current_speed + right.z * lateral_speed
@@ -220,10 +228,15 @@ func _physics_process(delta: float) -> void:
 
     var hit_wall := false
     var impact_speed := 0.0
+    var impact_point := global_position
+    var impact_normal := Vector3.UP
     for i in range(get_slide_collision_count()):
         var collision := get_slide_collision(i)
         if absf(collision.get_normal().y) < 0.55:
             hit_wall = true
+            if absf(current_speed) > impact_speed:
+                impact_point = collision.get_position()
+                impact_normal = collision.get_normal()
             impact_speed = maxf(impact_speed, absf(current_speed))
             var side_impact := absf(collision.get_normal().dot(right))
             if side_impact > 0.62 and absf(current_speed) > 17.0 and rollover_timer <= 0.0:
@@ -240,6 +253,7 @@ func _physics_process(delta: float) -> void:
         var damaged_wheel := randi_range(0, 3)
         wheel_health[damaged_wheel] = maxf(0.0, float(wheel_health[damaged_wheel]) - damage * 2.4)
         _detach_impact_panel()
+        _spawn_impact_sparks(impact_point, impact_normal)
         hit_cooldown = 0.72
         damage_level = mini(4, damage_level + 1)
         _update_damage_visual()
@@ -346,3 +360,34 @@ func _detach_impact_panel() -> void:
     cleanup.start()
     panel.visible = false
     detached_parts[key] = true
+
+func _spawn_impact_sparks(point: Vector3, normal: Vector3) -> void:
+    var sparks := CPUParticles3D.new()
+    sparks.name = "ImpactSparks"
+    sparks.position = point
+    sparks.amount = 18
+    sparks.lifetime = 0.32
+    sparks.one_shot = true
+    sparks.explosiveness = 1.0
+    sparks.emitting = true
+    sparks.direction = normal.normalized()
+    sparks.spread = 58.0
+    sparks.initial_velocity_min = 2.0
+    sparks.initial_velocity_max = 6.5
+    sparks.gravity = Vector3(0.0, -5.0, 0.0)
+    sparks.scale_amount_min = 0.035
+    sparks.scale_amount_max = 0.085
+    sparks.color = Color(1.0, 0.62, 0.18, 1.0)
+    var spark_mesh := SphereMesh.new()
+    spark_mesh.radius = 0.055
+    spark_mesh.height = 0.11
+    spark_mesh.radial_segments = 5
+    spark_mesh.rings = 2
+    sparks.mesh = spark_mesh
+    get_tree().current_scene.add_child(sparks)
+    var cleanup := Timer.new()
+    cleanup.one_shot = true
+    cleanup.wait_time = 0.75
+    cleanup.timeout.connect(sparks.queue_free)
+    sparks.add_child(cleanup)
+    cleanup.start()
