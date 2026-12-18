@@ -182,6 +182,11 @@ func _physics_process(delta: float) -> void:
 func _update_damage_visual() -> void:
     if is_instance_valid(vehicle_visual):
         vehicle_visual.scale = Vector3(1.0 - float(damage_level) * 0.025, 1.0 - float(damage_level) * 0.018, 1.0)
+    for i in range(mini(wheel_nodes.size(), 4)):
+        var wheel := wheel_nodes[i]
+        if is_instance_valid(wheel):
+            var condition := clampf(float(wheel_health[i]) / 100.0, 0.3, 1.0)
+            wheel.scale = Vector3(1.0, condition, 1.0)
     if is_instance_valid(smoke_particles):
         smoke_particles.emitting = health < 35.0 or engine_health < 28.0
 
@@ -224,7 +229,7 @@ func _create_damage_panels() -> void:
         panel.mesh = mesh
         panel.position = spec[0]
         var material := StandardMaterial3D.new()
-        material.albedo_color = Color(0.12,0.15,0.18)
+        material.albedo_color = Color(0.025,0.28,0.9)
         material.metallic = 0.45
         material.roughness = 0.42
         panel.material_override = material
