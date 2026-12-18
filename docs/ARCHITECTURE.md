@@ -11,7 +11,7 @@
 **Chunk dimensions:** 50m × 50m  
 **Streaming window:** 3 × 3 chunks centered on the player (nine active chunks)
 
-This document is the binding design contract. It describes the intended architecture, not a claim that every listed system is already implemented. This documentation-only change does not modify GDScript, scenes or project settings.
+This document is the binding design contract. It describes the intended architecture, not a claim that every listed system is already implemented. The locked values are normative for future implementation; the runtime project must be migrated and validated where its current settings differ. This documentation-only change does not modify GDScript, scenes or project settings.
 
 ## 1. Game direction
 
@@ -239,8 +239,8 @@ Core must not depend on City, Vehicle, Police, Missions, Audio, FX or UI.
 
 Chunk rules:
 1. A chunk is exactly 50m × 50m in world space.
-2. The active set is the player's current chunk and its eight neighbors: exactly a 3×3 logical window.
-3. Use floor-based world-to-chunk conversion, including negative coordinates.
+2. Convert world X/Z to chunk coordinates with floor-based division: `chunk_x = floor(world_x / 50.0)`, `chunk_y = floor(world_z / 50.0)`. Do not truncate toward zero; negative coordinates must map correctly.
+3. The active set is the player's current chunk and its eight neighbors: exactly a 3×3 logical window.
 4. Each chunk has a stable coordinate identity and deterministic generation seed.
 5. Define half-open chunk boundaries so an object belongs to exactly one chunk.
 6. Stream creation and procedural work across frames with a fixed work budget.
