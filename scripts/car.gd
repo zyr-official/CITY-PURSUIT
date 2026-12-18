@@ -62,7 +62,7 @@ func _ready() -> void:
     smoke_mesh.height = 0.32
     smoke_mesh.radial_segments = 6
     smoke_mesh.rings = 3
-    smoke_particles.draw_pass_1 = smoke_mesh
+    smoke_particles.mesh = smoke_mesh
     add_child(smoke_particles)
 
 func _refresh_vehicle_visual() -> void:
