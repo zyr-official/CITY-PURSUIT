@@ -1522,6 +1522,8 @@ func _show_chase_results(result_title: String) -> void:
 func _open_garage_from_menu() -> void:
     if not is_instance_valid(progression):
         return
+    if not run_started:
+        _begin_run()
     state = "playing"
     overlay.visible = false
     progression.call("_open")
