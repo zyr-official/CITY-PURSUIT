@@ -17,6 +17,15 @@ func build(world: Node3D) -> void:
     _street_lamp(world, Vector3(152.0, 0.0, 74.0))
     _hydrant(world, Vector3(-14.0, 0.0, 15.8))
     _hydrant(world, Vector3(154.0, 0.0, 75.8))
+    # Repeated street furniture gives the sidewalks a lived-in scale.
+    for bx in range(-2, 3, 2):
+        for bz in range(-2, 3, 2):
+            var cx := float(bx) * 70.0 + 35.0
+            var cz := float(bz) * 70.0 + 35.0
+            _bench(world, Vector3(cx - 5.0, 0.0, cz - 18.0), 0.0)
+            _street_bin(world, Vector3(cx + 6.0, 0.0, cz - 18.0), (bx + bz) % 4 == 0)
+            _utility_cabinet(world, Vector3(cx - 7.0, 0.0, cz + 18.0))
+            _bollards(world, Vector3(cx + 8.0, 0.0, cz + 18.0))
 
 func _mat(color: Color, roughness: float = 0.82, metallic: float = 0.0, emission: Color = Color.BLACK) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -206,3 +215,44 @@ func _hydrant(world: Node3D, p: Vector3) -> void:
     for side in [-1.0,1.0]:
         _mesh_cylinder(root, Vector3(side*0.29,0.62,0), 0.12,0.15,0.24,red,8).rotation.z = PI*0.5
     _mesh_cylinder(root, Vector3(0,0.08,0), 0.34,0.34,0.16,Color(0.16,0.17,0.17),8)
+
+func _bench(world: Node3D, p: Vector3, angle: float) -> void:
+    var root := Node3D.new()
+    root.position = p
+    root.rotation.y = angle
+    world.add_child(root)
+    var wood := Color(0.48, 0.25, 0.12)
+    var metal := Color(0.12, 0.15, 0.17)
+    _mesh_box(root, Vector3(0,0.58,0), Vector3(2.15,0.13,0.62), wood)
+    for i in range(3):
+        _mesh_box(root, Vector3(0,0.98,-0.23+float(i)*0.23), Vector3(2.15,0.13,0.12), wood)
+    for x in [-0.82,0.82]:
+        _mesh_box(root, Vector3(x,0.32,0), Vector3(0.12,0.58,0.55), metal)
+        _mesh_box(root, Vector3(x,0.82,-0.22), Vector3(0.12,0.9,0.12), metal)
+
+func _street_bin(world: Node3D, p: Vector3, recycling: bool) -> void:
+    var root := Node3D.new()
+    root.position = p
+    world.add_child(root)
+    var body_color := Color(0.04,0.36,0.23) if recycling else Color(0.16,0.2,0.22)
+    _mesh_cylinder(root, Vector3(0,0.58,0), 0.42,0.48,1.12,body_color,10)
+    _mesh_cylinder(root, Vector3(0,1.17,0), 0.49,0.49,0.12,Color(0.07,0.09,0.1),10)
+    _mesh_box(root, Vector3(0,1.25,0), Vector3(0.38,0.05,0.24), Color(0.025,0.03,0.035))
+    if recycling:
+        _mesh_box(root, Vector3(0,0.62,0.47), Vector3(0.42,0.28,0.035), Color(0.12,0.72,0.34))
+
+func _utility_cabinet(world: Node3D, p: Vector3) -> void:
+    var root := Node3D.new()
+    root.position = p
+    world.add_child(root)
+    _mesh_box(root, Vector3(0,0.72,0), Vector3(0.9,1.42,0.55), Color(0.34,0.43,0.43), true)
+    _mesh_box(root, Vector3(0,0.74,0.29), Vector3(0.68,1.12,0.035), Color(0.23,0.31,0.32))
+    for y in [0.35,0.55,0.77,0.99]:
+        _mesh_box(root, Vector3(-0.2,y,0.32), Vector3(0.25,0.035,0.025), Color(0.68,0.73,0.68))
+    _mesh_cylinder(root, Vector3(0.3,1.23,0.32), 0.045,0.045,0.08,Color(0.95,0.58,0.08),8)
+
+func _bollards(world: Node3D, p: Vector3) -> void:
+    for i in range(3):
+        var x := p.x + float(i) * 0.8
+        _mesh_cylinder(world, Vector3(x,0.48,p.z), 0.13,0.16,0.96,Color(0.88,0.48,0.08),8)
+        _mesh_cylinder(world, Vector3(x,0.88,p.z), 0.14,0.14,0.12,Color(0.96,0.9,0.68),8)
