@@ -365,6 +365,25 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
             _box(self,p+Vector3(wx,wy, s.z/2.0+0.09),Vector3(ww,wh,0.06),Color(0.035,0.075,0.12),false)
             _box(self,p+Vector3(s.x/2.0+0.035,wy,wx),Vector3(0.09,wh+0.2,ww+0.22),frame,false)
             _box(self,p+Vector3(s.x/2.0+0.09,wy,wx),Vector3(0.06,wh,ww),Color(0.035,0.075,0.12),false)
+    # Thin architectural bands, corner stonework and facade-mounted details.
+    var trim_color := tint.lightened(0.16)
+    var shadow_trim := tint.darkened(0.24)
+    for floor_i in range(floors + 1):
+        var band_y := p.y - s.y/2.0 + float(floor_i) * 3.5 + 0.18
+        if band_y < p.y + s.y/2.0 - 0.25:
+            _box(self,p+Vector3(0,band_y,s.z/2.0+0.07),Vector3(s.x+0.12,0.12,0.16),trim_color,false)
+            _box(self,p+Vector3(s.x/2.0+0.07,band_y,0),Vector3(0.16,0.12,s.z+0.12),trim_color,false)
+    for corner_x in [-1.0,1.0]:
+        _box(self,p+Vector3(corner_x*(s.x/2.0-0.18),0,s.z/2.0+0.085),Vector3(0.22,s.y-0.5,0.16),shadow_trim,false)
+    # Window mullions and projecting stone sills on both visible elevations.
+    for floor_i in range(floors):
+        var wy := p.y-s.y/2.0+2.25+float(floor_i)*3.5
+        for col_i in range(cols):
+            var wx := -s.x/2.0+2.5+float(col_i)*(s.x-5.0)/float(maxi(1,cols-1))
+            _box(self,p+Vector3(wx,wy,s.z/2.0+0.132),Vector3(0.055,1.38,0.035),Color(0.48,0.61,0.66),false)
+            _box(self,p+Vector3(wx,wy-0.84,s.z/2.0+0.17),Vector3(1.48,0.12,0.22),trim_color,false)
+            _box(self,p+Vector3(s.x/2.0+0.132,wy,wx),Vector3(0.035,1.38,0.055),Color(0.48,0.61,0.66),false)
+            _box(self,p+Vector3(s.x/2.0+0.17,wy-0.84,wx),Vector3(0.22,0.12,1.48),trim_color,false)
     # Ground-floor shopfront, awning and bright roller shutter.
     var door_mat := Color(0.12,0.17,0.22)
     _box(self,p+Vector3(0,-s.y/2.0+1.15,s.z/2.0+0.08),Vector3(2.0,2.25,0.12),door_mat,false)
