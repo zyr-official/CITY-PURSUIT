@@ -17,7 +17,7 @@ func _process(delta: float) -> void:
         queue_redraw()
 
 func _world_to_map(world: Vector3, center: Vector3) -> Vector2:
-    var dx := fposmod(world.x - center.x + 280.0, 560.0) - 280.0
+    var dx := fposmod(world.x - center.x + 200.0, 400.0) - 200.0
     var dz := fposmod(world.z - center.z + 280.0, 560.0) - 280.0
     var scale := minf(size.x, size.y) / (RANGE_METERS * 2.0)
     return size * 0.5 + Vector2(dx, dz) * scale
@@ -32,8 +32,8 @@ func _draw() -> void:
         return
     var player_pos := target.global_position
     var scale := minf(size.x, size.y) / (RANGE_METERS * 2.0)
-    for road in range(-4, 5):
-        var offset := float(road) * 70.0
+    for road in range(-5, 6):
+        var offset := float(road) * 40.0
         var px := center.x + (offset - player_pos.x) * scale
         var py := center.y + (offset - player_pos.z) * scale
         if px >= 0.0 and px <= size.x:
