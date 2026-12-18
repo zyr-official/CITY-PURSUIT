@@ -24,7 +24,7 @@ func _process(_delta: float) -> void:
     var speed := absf(float(speed_value)) if speed_value != null else 0.0
     var speed_ratio := clampf(speed / 48.0, 0.0, 1.0)
     var frequency := 38.0 + speed * 4.8
-    var frames := mini(playback.get_frames_available(), 1024)
+    var frames := playback.get_frames_available()
     for _i in range(frames):
         phase = fposmod(phase + TAU * frequency / SAMPLE_RATE, TAU)
         var fundamental := sin(phase) * 0.050
