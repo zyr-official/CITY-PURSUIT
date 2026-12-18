@@ -603,7 +603,7 @@ func _vehicles() -> void:
         else:
             pos=Vector3(road+lane,0.03,rng.randf_range(-230,230))
             dir=Vector3.FORWARD if i%4==1 else Vector3.BACK
-        var model_names := ["street_coupe_dengo.glb","street_hatchback_bombom.glb","rally_coupe_brasa.glb","rally_hatchback_faisca.glb"]
+        var model_names := ["variant_pickup","variant_hatch","variant_van","variant_suv","variant_taxi","variant_foodtruck"]
         var traffic_model: String = model_names[rng.randi_range(0,model_names.size()-1)]
         var t:=_car(pos,colors[i%colors.size()],false,traffic_model)
         t.add_to_group("traffic")
@@ -624,15 +624,16 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
     # Real textured glTF vehicle model (CC0 asset pack).
     var model_path := "res://assets/cars/" + model_file
     var packed := load(model_path) as PackedScene
-    if packed != null:
+    if model_file.begins_with("variant_"):
+        _make_lowpoly_vehicle(c, model_file.trim_prefix("variant_"), col)
+    elif packed != null:
         var model := packed.instantiate() as Node3D
         model.name = "VehicleVisual"
         model.rotation.y = PI
         c.add_child(model)
     else:
         # Keep a visible fallback if an asset fails to import.
-        _box(c, Vector3(0, 0.55, 0), Vector3(1.9, 0.58, 4.0), col, false)
-        _box(c, Vector3(0, 1.0, -0.2), Vector3(1.5, 0.65, 2.0), Color(0.04, 0.08, 0.12), false)
+        _make_lowpoly_vehicle(c, "hatch", col)
 
     var headlamp_mat := StandardMaterial3D.new()
     headlamp_mat.albedo_color = Color(0.92,0.96,1.0)
@@ -670,6 +671,108 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
     add_child(c)
     return c
 
+
+
+func _make_lowpoly_vehicle(root: Node3D, kind: String, paint: Color) -> void:
+    var body_len := 3.9
+    var body_height := 0.58
+    var cabin_len := 1.9
+    var cabin_z := -0.22
+    var cabin_height := 0.72
+    var cabin_width := 1.58
+    if kind == "pickup":
+        body_len = 4.25
+        cabin_len = 1.75
+        cabin_z = -0.62
+        cabin_width = 1.62
+    elif kind == "van" or kind == "foodtruck":
+        body_len = 4.25
+        cabin_len = 2.55
+        cabin_z = -0.05
+        cabin_height = 0.92
+        cabin_width = 1.72
+    elif kind == "suv":
+        body_len = 4.1
+        cabin_len = 2.35
+        cabin_height = 0.82
+        cabin_width = 1.68
+    elif kind == "taxi":
+        cabin_len = 2.05
+        cabin_z = -0.18
+    var paint_mat := StandardMaterial3D.new()
+    paint_mat.albedo_color = paint
+    paint_mat.roughness = 0.48
+    var glass_mat := StandardMaterial3D.new()
+    glass_mat.albedo_color = Color(0.035,0.09,0.14)
+    glass_mat.metallic = 0.18
+    glass_mat.roughness = 0.22
+    var trim_mat := StandardMaterial3D.new()
+    trim_mat.albedo_color = Color(0.055,0.065,0.075)
+    _box_mat(root, Vector3(0,0.62,0.0), Vector3(1.92,body_height,body_len), paint_mat)
+    _box_mat(root, Vector3(0,1.18,cabin_z), Vector3(cabin_width,cabin_height,cabin_len), paint_mat)
+    _box_mat(root, Vector3(0,1.2,cabin_z-0.04), Vector3(cabin_width+0.025,cabin_height*0.68,cabin_len*0.78), glass_mat)
+    _box_mat(root, Vector3(0,1.58,cabin_z), Vector3(cabin_width+0.12,0.10,cabin_len+0.12), paint_mat)
+    _box_mat(root, Vector3(0,0.38,-body_len*0.5-0.04), Vector3(1.82,0.18,0.12), trim_mat)
+    _box_mat(root, Vector3(0,0.38,body_len*0.5+0.04), Vector3(1.82,0.18,0.12), trim_mat)
+    for side in [-1.0,1.0]:
+        _box_mat(root, Vector3(side*0.975,0.92,cabin_z), Vector3(0.055,0.48,cabin_len*0.72), glass_mat)
+        for axle_z in [-body_len*0.31,body_len*0.31]:
+            var wheel := MeshInstance3D.new()
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.39
+            wheel_mesh.bottom_radius = 0.39
+            wheel_mesh.height = 0.22
+            wheel_mesh.radial_segments = 12
+            wheel.mesh = wheel_mesh
+            wheel.position = Vector3(side*1.0,0.42,axle_z)
+            wheel.rotation.z = PI*0.5
+            wheel.material_override = trim_mat
+            root.add_child(wheel)
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.17
+            hub_mesh.bottom_radius = 0.17
+            hub_mesh.height = 0.235
+            hub_mesh.radial_segments = 10
+            hub.mesh = hub_mesh
+            hub.position = Vector3(side*1.0,0.42,axle_z)
+            hub.rotation.z = PI*0.5
+            var hub_mat := StandardMaterial3D.new()
+            hub_mat.albedo_color = Color(0.56,0.6,0.64)
+            hub.material_override = hub_mat
+            root.add_child(hub)
+    if kind == "pickup":
+        _box_mat(root,Vector3(0,0.94,1.25),Vector3(1.7,0.55,1.1),trim_mat)
+        _box_mat(root,Vector3(0,1.2,1.25),Vector3(1.5,0.08,0.9),trim_mat)
+        _box_mat(root,Vector3(0,1.68,-0.65),Vector3(1.25,0.08,0.08),trim_mat)
+    elif kind == "taxi":
+        _box_mat(root,Vector3(0,1.78,-0.15),Vector3(0.48,0.15,0.32),paint_mat)
+        var checker := StandardMaterial3D.new()
+        checker.albedo_color = Color(0.04,0.04,0.04)
+        for i in range(5):
+            _box_mat(root,Vector3(-0.72+float(i)*0.36,1.2,0.78),Vector3(0.22,0.09,0.08),checker)
+    elif kind == "foodtruck":
+        _box_mat(root,Vector3(0,1.28,-1.18),Vector3(1.25,0.52,0.08),glass_mat)
+        _box_mat(root,Vector3(0,1.58,-1.18),Vector3(1.42,0.12,0.22),paint_mat)
+        var pink := StandardMaterial3D.new()
+        pink.albedo_color = Color(1.0,0.48,0.64)
+        _box_mat(root,Vector3(0,1.93,0.0),Vector3(1.92,0.12,2.2),pink)
+        var cone := MeshInstance3D.new()
+        var cone_mesh := CylinderMesh.new()
+        cone_mesh.top_radius = 0.0
+        cone_mesh.bottom_radius = 0.38
+        cone_mesh.height = 0.58
+        cone.mesh = cone_mesh
+        cone.position = Vector3(0,2.28,0.0)
+        var cream := StandardMaterial3D.new()
+        cream.albedo_color = Color(1.0,0.72,0.78)
+        cone.material_override = cream
+        root.add_child(cone)
+    elif kind == "van":
+        _box_mat(root,Vector3(0,1.72,0.0),Vector3(1.45,0.08,2.9),trim_mat)
+    elif kind == "suv":
+        _box_mat(root,Vector3(0,1.67,0.0),Vector3(1.45,0.12,1.9),trim_mat)
+        _box_mat(root,Vector3(0,1.1,2.0),Vector3(0.9,0.55,0.12),trim_mat)
 
 func _add_player_headlights(vehicle: Node3D) -> void:
     for side in [-1.0,1.0]:
