@@ -1248,6 +1248,7 @@ func _start() -> void:
 
 func _begin_run() -> void:
     run_started = true
+    mission_elapsed = 0.0
     run_start_cash = cash
     run_distance = 0.0
     run_peak_speed = 0.0
