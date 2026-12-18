@@ -185,7 +185,7 @@ func _lamp(p: Vector3) -> void:
     _box_mat(self,p+Vector3(1.5,5.8,0),Vector3(0.5,0.16,0.4),mat)
 
 func _vehicles() -> void:
-    player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_coupe_brasa.glb")
+    player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
     player.name="PlayerCar"
     player.set_script(load("res://scripts/car.gd"))
     police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
