@@ -11,6 +11,8 @@ var wheel_nodes: Array[Node3D] = []
 var vehicle_visual: Node3D
 var visual_roll := 0.0
 var visual_pitch := 0.0
+var damage_level := 0
+var smoke_particles: CPUParticles3D
 
 const MAX_SPEED := 39.0
 const BOOST_SPEED := 49.0
@@ -27,6 +29,29 @@ func _ready() -> void:
         var wheel := find_child(wheel_name, true, false) as Node3D
         if wheel != null:
             wheel_nodes.append(wheel)
+    smoke_particles = CPUParticles3D.new()
+    smoke_particles.name = "DamageSmoke"
+    smoke_particles.position = Vector3(0.0, 1.05, 1.35)
+    smoke_particles.amount = 24
+    smoke_particles.lifetime = 1.25
+    smoke_particles.emitting = false
+    var smoke_process := ParticleProcessMaterial.new()
+    smoke_process.direction = Vector3(0.0, 1.0, 0.0)
+    smoke_process.spread = 32.0
+    smoke_process.initial_velocity_min = 0.7
+    smoke_process.initial_velocity_max = 2.0
+    smoke_process.gravity = Vector3(0.0, 1.1, 0.0)
+    smoke_process.scale_min = 0.12
+    smoke_process.scale_max = 0.3
+    smoke_process.color = Color(0.19, 0.2, 0.21, 0.58)
+    smoke_particles.process_material = smoke_process
+    var smoke_mesh := SphereMesh.new()
+    smoke_mesh.radius = 0.16
+    smoke_mesh.height = 0.32
+    smoke_mesh.radial_segments = 6
+    smoke_mesh.rings = 3
+    smoke_particles.draw_pass_1 = smoke_mesh
+    add_child(smoke_particles)
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
@@ -91,6 +116,15 @@ func _physics_process(delta: float) -> void:
         current_speed *= 0.55
         health = maxf(0.0, health - clampf(impact * 0.48, 8.0, 24.0))
         hit_cooldown = 0.75
+        damage_level = mini(4, damage_level + 1)
+        _update_damage_visual()
+
+
+func _update_damage_visual() -> void:
+    if is_instance_valid(vehicle_visual):
+        vehicle_visual.scale = Vector3(1.0 - float(damage_level) * 0.025, 1.0 - float(damage_level) * 0.018, 1.0)
+    if is_instance_valid(smoke_particles):
+        smoke_particles.emitting = health < 35.0
 
 
 func _wrap_world_position() -> void:
