@@ -373,8 +373,10 @@ func _city() -> void:
                 for sz in [-1.0,1.0]:
                     var w := rng.randf_range(8.5,10.0)
                     var d := rng.randf_range(10.0,13.0)
-                    var floors := rng.randi_range(2,5)
-                    if rng.randf()>0.94: floors=6
+                    var suburban_block := abs(bx) >= 3 or abs(bz) >= 3
+                    var floors := rng.randi_range(1,3) if suburban_block else rng.randi_range(3,5)
+                    if not suburban_block and rng.randf() > 0.96:
+                        floors = 6
                     var h := float(floors)*3.1
                     var pos := Vector3(cx+sx*14.0,h*0.5,cz+sz*14.0)
                     _stylized_building(pos,Vector3(w,h,d),palette[rng.randi_range(0,palette.size()-1)])
@@ -445,7 +447,7 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
     var top := p.y + s.y * 0.5
     var front := p.z + s.z * 0.5
     var side := p.x + s.x * 0.5
-    var floors := maxi(2,roundi(s.y/3.1))
+    var floors := maxi(1,roundi(s.y/3.1))
 
     if variant == 0:
         var gable := MeshInstance3D.new()
@@ -455,6 +457,12 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
         gable.position = p + Vector3(0, s.y * 0.5 + 1.05, 0)
         gable.material_override = _flat_material(roof)
         add_child(gable)
+        # Small detached-home details: porch canopy, supports and chimney.
+        if s.y <= 9.5:
+            _box(self,p+Vector3(0,-s.y*0.5+1.95,front+1.05),Vector3(s.x*0.82,0.16,1.9),roof,false)
+            for porch_x in [-s.x*0.34,s.x*0.34]:
+                _box(self,p+Vector3(porch_x,-s.y*0.5+1.0,front+1.72),Vector3(0.13,2.0,0.13),Color("#E6D5C3"),false)
+            _box(self,p+Vector3(s.x*0.28,s.y*0.5+1.45,-s.z*0.18),Vector3(0.65,2.9,0.65),Color("#A96B50"),false)
     elif variant == 1:
         var tower := MeshInstance3D.new()
         var tower_mesh := CylinderMesh.new()
