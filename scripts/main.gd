@@ -762,8 +762,8 @@ func _tree(p: Vector3) -> void:
             add_child(cone_node)
     else:
         # A taller, uneven branch crown gives each broadleaf tree a less spherical outline.
-        for branch_i in range(5):
-            var angle := TAU * float(branch_i) / 5.0 + rng.randf_range(-0.22,0.22)
+        for branch_i in range(7):
+            var angle := TAU * float(branch_i) / 7.0 + rng.randf_range(-0.28,0.28)
             var branch := MeshInstance3D.new()
             var branch_mesh := CylinderMesh.new()
             branch_mesh.top_radius = 0.055
@@ -777,17 +777,17 @@ func _tree(p: Vector3) -> void:
             branch.material_override = bark
             add_child(branch)
         var crown_colors := [Color(0.25,0.52,0.13),Color(0.36,0.63,0.16),Color(0.18,0.43,0.12),Color(0.48,0.67,0.20),Color(0.30,0.56,0.19)]
-        var crown_count := rng.randi_range(9,11)
-        var crown_width := rng.randf_range(1.05,1.35)
+        var crown_count := rng.randi_range(14,17)
+        var crown_width := rng.randf_range(1.25,1.72)
         for i in range(crown_count):
             var crown := MeshInstance3D.new()
             var blob := SphereMesh.new()
             blob.radial_segments = 7
             blob.rings = 5
-            blob.radius = rng.randf_range(0.78,1.22)
-            blob.height = blob.radius * rng.randf_range(1.35,1.75)
+            blob.radius = rng.randf_range(0.62,1.05)
+            blob.height = blob.radius * rng.randf_range(1.2,1.6)
             crown.mesh = blob
-            crown.position = p+Vector3(rng.randf_range(-crown_width,crown_width),3.0+rng.randf_range(-0.25,1.35),rng.randf_range(-crown_width,crown_width))
+            crown.position = p+Vector3(rng.randf_range(-crown_width,crown_width),3.1+rng.randf_range(-0.15,1.75),rng.randf_range(-crown_width,crown_width))
             crown.scale = Vector3(rng.randf_range(0.85,1.18),rng.randf_range(0.85,1.18),rng.randf_range(0.85,1.18))
             var leaves := StandardMaterial3D.new()
             leaves.albedo_color = crown_colors[rng.randi_range(0,crown_colors.size()-1)]
