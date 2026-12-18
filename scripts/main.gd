@@ -159,8 +159,8 @@ func _update_roadblock(stars: int, delta: float) -> void:
     center.y = 0.0
     var root := Node3D.new()
     root.name = "TemporaryPoliceRoadblock"
-    root.global_position = center
-    root.look_at(center + forward, Vector3.UP)
+    root.position = center
+    root.rotation.y = player.rotation.y
     add_child(root)
     for i in range(3):
         var barrier := StaticBody3D.new()
