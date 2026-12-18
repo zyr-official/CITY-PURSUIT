@@ -391,6 +391,28 @@ func _city() -> void:
                 district_palette = [Color("#6E8CA0"), Color("#3E6E73"), Color("#C4554A"), Color("#D9B58B"), Color("#F3E6D4")]
             else:
                 district_palette = [Color("#C7B7A2"), Color("#7F9AA8"), Color("#B96C5C"), Color("#D9D0BE"), Color("#6F8880")]
+            # Several outer blocks become pocket parks instead of repeating
+            # the same four-building pattern across the entire suburb.
+            var park_block: bool = suburban_block and posmod(bx * 3 + bz * 5, 7) == 0
+            if park_block:
+                _box(self,Vector3(cx,0.045,cz),Vector3(26.0,0.09,26.0),Color("#78A96A"),false)
+                _box(self,Vector3(cx,0.10,cz),Vector3(2.2,0.06,25.0),Color("#D7C8A7"),false)
+                _box(self,Vector3(cx,0.10,cz),Vector3(25.0,0.06,2.2),Color("#D7C8A7"),false)
+                _box(self,Vector3(cx-7.5,0.16,cz-7.5),Vector3(3.2,0.32,1.1),Color("#8B6242"),false)
+                _box(self,Vector3(cx+7.5,0.16,cz+7.5),Vector3(3.2,0.32,1.1),Color("#8B6242"),false)
+                var fountain := MeshInstance3D.new()
+                var fountain_mesh := CylinderMesh.new()
+                fountain_mesh.top_radius = 1.15
+                fountain_mesh.bottom_radius = 1.45
+                fountain_mesh.height = 0.65
+                fountain_mesh.radial_segments = 10
+                fountain.mesh = fountain_mesh
+                fountain.position = Vector3(cx,0.38,cz)
+                fountain.material_override = _flat_material(Color("#8EABB4"))
+                add_child(fountain)
+                for park_tree in [Vector3(-10,0,-10),Vector3(10,0,-10),Vector3(-10,0,10),Vector3(10,0,10)]:
+                    _tree(Vector3(cx+park_tree.x,0,cz+park_tree.z))
+                continue
             for sx in [-1.0,1.0]:
                 for sz in [-1.0,1.0]:
                     var w := rng.randf_range(8.5,10.0)
