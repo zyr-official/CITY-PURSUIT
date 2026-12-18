@@ -20,3 +20,5 @@ jobs:
           chmod +x godot-bin/Godot_v4.4.1-stable_linux.x86_64
       - name: Import and parse project
         run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
+      - name: Runtime smoke test
+        run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 120
