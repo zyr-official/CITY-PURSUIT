@@ -222,7 +222,8 @@ func _update_backup_police(stars: int) -> void:
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "variant_suv", "res://scripts/police.gd")
+        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "rally_hatchback_faisca.glb", "res://scripts/police.gd")
+        special_police.scale = Vector3(1.12, 1.06, 1.12)
         special_police.name = "HeavyPoliceUnit"
         special_police.set("target", player)
         special_police.set("pursuit_mode", "blocker")
