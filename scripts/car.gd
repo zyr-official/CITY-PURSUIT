@@ -50,7 +50,13 @@ func _physics_process(delta: float) -> void:
     velocity.y = -0.5
     move_and_slide()
 
-    if get_slide_collision_count() > 0 and current_speed > 6.0 and hit_cooldown <= 0.0:
+    var hit_wall := false
+    for i in range(get_slide_collision_count()):
+        var collision := get_slide_collision(i)
+        if absf(collision.get_normal().y) < 0.55:
+            hit_wall = true
+            break
+    if hit_wall and current_speed > 6.0 and hit_cooldown <= 0.0:
         var impact := current_speed
         current_speed *= 0.55
         health = maxf(0.0, health - clampf(impact * 0.48, 8.0, 24.0))
