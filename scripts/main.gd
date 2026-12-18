@@ -359,17 +359,17 @@ func _city() -> void:
             var cz := float(bz)*BLOCK+20.0
             for sx in [-1.0,1.0]:
                 for sz in [-1.0,1.0]:
-                    var w := rng.randf_range(10.0,13.0)
+                    var w := rng.randf_range(8.5,10.0)
                     var d := rng.randf_range(10.0,13.0)
                     var floors := rng.randi_range(2,5)
                     if rng.randf()>0.94: floors=6
                     var h := float(floors)*3.1
-                    var pos := Vector3(cx+sx*7.2,h*0.5,cz+sz*7.2)
+                    var pos := Vector3(cx+sx*14.0,h*0.5,cz+sz*14.0)
                     _stylized_building(pos,Vector3(w,h,d),palette[rng.randi_range(0,palette.size()-1)])
             if (bx+bz)%3==0:
                 _box(self,Vector3(cx,0.02,cz),Vector3(8.0,0.06,22.0),Color("#343B49"),false)
             for side in [-1.0,1.0]:
-                _tree(Vector3(cx+side*15.0,0,cz-12.0))
+                _tree(Vector3(cx+side*10.5,0,cz-12.0))
                 _tree(Vector3(cx+side*15.0,0,cz+12.0))
     for axis in range(-RADIUS,RADIUS+1):
         var street := float(axis)*BLOCK
