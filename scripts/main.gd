@@ -4,6 +4,15 @@ var player
 var police
 var speed_label: Label
 var distance_label: Label
+var mission_label: Label
+var status_label: Label
+var overlay: ColorRect
+var overlay_title: Label
+var overlay_message: Label
+var elapsed_time := 0.0
+var close_time := 0.0
+var escape_time := 0.0
+var game_state := "playing"
 
 func _ready() -> void:
     randomize()
@@ -20,12 +29,30 @@ func _ready() -> void:
     police.target = player
     _build_camera()
     _build_hud()
+    _build_game_overlay()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+    if game_state != "playing":
+        return
+    elapsed_time += delta
     if is_instance_valid(player) and speed_label:
-        speed_label.text = "CITY PURSUIT  |  SPEED: %03d km/h" % int(player.current_speed * 3.2)
-    if is_instance_valid(player) and is_instance_valid(police) and distance_label:
-        distance_label.text = "ESCAPE THE POLICE  |  DISTANCE: %dm" % int(player.global_position.distance_to(police.global_position))
+        speed_label.text = "SPEED  %03d km/h" % int(player.current_speed * 3.2)
+    if is_instance_valid(player) and is_instance_valid(police):
+        var distance := player.global_position.distance_to(police.global_position)
+        distance_label.text = "POLICE DISTANCE  %dm" % int(distance)
+        mission_label.text = "SURVIVE  %02d:%02d  |  ESCAPE: %02d/12" % [int(elapsed_time) / 60, int(elapsed_time) % 60, int(escape_time)]
+        if distance < 4.5:
+            close_time += delta
+        else:
+            close_time = maxf(0.0, close_time - delta * 0.7)
+        if distance > 58.0:
+            escape_time += delta
+        else:
+            escape_time = maxf(0.0, escape_time - delta * 0.5)
+        if close_time >= 2.5:
+            _finish_game(false)
+        elif escape_time >= 12.0:
+            _finish_game(true)
 
 func _setup_input() -> void:
     _add_key("accelerate", KEY_W)
@@ -79,6 +106,7 @@ func _build_traffic() -> void:
     for i in range(positions.size()):
         var traffic_car := _build_car(Vector3(lanes[i % 2], 0.55, positions[i]), [Color(0.82, 0.18, 0.12), Color(0.9, 0.72, 0.12), Color(0.12, 0.62, 0.38), Color(0.65, 0.68, 0.72), Color(0.45, 0.25, 0.72)][i], false)
         traffic_car.name = "TrafficCar_%02d" % i
+        traffic_car.add_to_group("traffic")
         traffic_car.set_script(load("res://scripts/traffic_car.gd"))
 
 func _add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, collision: bool) -> Node3D:
@@ -150,6 +178,7 @@ func _build_camera() -> void:
 
 func _build_hud() -> void:
     var layer := CanvasLayer.new()
+    layer.name = "HUD"
     add_child(layer)
     var panel := ColorRect.new()
     panel.color = Color(0.02, 0.03, 0.05, 0.72)
@@ -164,6 +193,17 @@ func _build_hud() -> void:
     distance_label.position = Vector2(12, 38)
     distance_label.add_theme_font_size_override("font_size", 15)
     panel.add_child(distance_label)
+    mission_label = Label.new()
+    mission_label.position = Vector2(12, 57)
+    mission_label.add_theme_font_size_override("font_size", 13)
+    panel.add_child(mission_label)
+    var pause_button := Button.new()
+    pause_button.text = "Ⅱ"
+    pause_button.position = Vector2(850, 14)
+    pause_button.size = Vector2(92, 54)
+    pause_button.add_theme_font_size_override("font_size", 24)
+    layer.add_child(pause_button)
+    pause_button.pressed.connect(_toggle_pause)
     _touch_button(layer, "◀", Vector2(24, -105), "steer_left", false)
     _touch_button(layer, "▶", Vector2(112, -105), "steer_right", false)
     _touch_button(layer, "▲", Vector2(-105, -105), "accelerate", true)
@@ -185,3 +225,75 @@ func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action:
     layer.add_child(button)
     button.button_down.connect(func(): Input.action_press(action))
     button.button_up.connect(func(): Input.action_release(action))
+
+
+func _build_game_overlay() -> void:
+    var layer := get_node("HUD") as CanvasLayer
+    overlay = ColorRect.new()
+    overlay.color = Color(0.015, 0.025, 0.045, 0.92)
+    overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    overlay.visible = false
+    layer.add_child(overlay)
+    var center := VBoxContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    center.position = Vector2(-210, -125)
+    center.size = Vector2(420, 250)
+    center.add_theme_constant_override("separation", 18)
+    overlay.add_child(center)
+    overlay_title = Label.new()
+    overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    overlay_title.add_theme_font_size_override("font_size", 34)
+    center.add_child(overlay_title)
+    overlay_message = Label.new()
+    overlay_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    overlay_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    overlay_message.add_theme_font_size_override("font_size", 18)
+    center.add_child(overlay_message)
+    var resume_button := Button.new()
+    resume_button.text = "CONTINUE"
+    resume_button.custom_minimum_size = Vector2(0, 54)
+    center.add_child(resume_button)
+    resume_button.pressed.connect(_resume_game)
+    var restart_button := Button.new()
+    restart_button.text = "RESTART RACE"
+    restart_button.custom_minimum_size = Vector2(0, 54)
+    center.add_child(restart_button)
+    restart_button.pressed.connect(_restart_game)
+
+func _toggle_pause() -> void:
+    if game_state == "playing":
+        game_state = "paused"
+        _set_world_running(false)
+        overlay_title.text = "PAUSED"
+        overlay_message.text = "Take a breath. The police are still after you."
+        overlay.visible = true
+    elif game_state == "paused":
+        _resume_game()
+
+func _resume_game() -> void:
+    if game_state != "paused":
+        return
+    game_state = "playing"
+    overlay.visible = false
+    _set_world_running(true)
+
+func _finish_game(escaped: bool) -> void:
+    game_state = "won" if escaped else "lost"
+    _set_world_running(false)
+    overlay_title.text = "YOU ESCAPED!" if escaped else "BUSTED!"
+    overlay_message.text = "You survived the pursuit. Time: %02d:%02d" % [int(elapsed_time) / 60, int(elapsed_time) % 60] if escaped else "The police caught your car. Try steering earlier and keep your distance."
+    overlay.visible = true
+    for child in overlay.get_children():
+        if child is VBoxContainer:
+            child.get_child(2).visible = false
+
+func _restart_game() -> void:
+    get_tree().reload_current_scene()
+
+func _set_world_running(running: bool) -> void:
+    if is_instance_valid(player):
+        player.set_physics_process(running)
+    if is_instance_valid(police):
+        police.set_physics_process(running)
+    for node in get_tree().get_nodes_in_group("traffic"):
+        node.set_physics_process(running)
