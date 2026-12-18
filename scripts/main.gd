@@ -28,6 +28,9 @@ var backup_police: Node3D
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
+var world_environment: WorldEnvironment
+var graphics_high := true
+var graphics_button: Button
 var asphalt_material: ShaderMaterial
 var static_world_body: StaticBody3D
 var _box_mesh_cache: Dictionary = {}
@@ -172,6 +175,7 @@ func _environment() -> void:
     env.fog_light_color = Color(0.72,0.79,0.83)
     env.fog_density = 0.0012
     we.environment = env
+    world_environment = we
     add_child(we)
     var sun := DirectionalLight3D.new()
     sun_light = sun
@@ -969,6 +973,12 @@ func _hud() -> void:
     objective_panel.size = Vector2(300,42)
     layer.add_child(objective_panel)
     objective_label = _label(objective_panel,Vector2(12,9),15,"FIRST RUN  •  CHECKPOINT 1/6")
+    graphics_button = Button.new()
+    graphics_button.text = "GFX: HIGH"
+    graphics_button.position = Vector2(14, 180)
+    graphics_button.size = Vector2(112, 40)
+    layer.add_child(graphics_button)
+    graphics_button.pressed.connect(_toggle_graphics_quality)
     var pause:=Button.new()
     pause.text="Ⅱ"; pause.position=Vector2(850,105); pause.size=Vector2(82,56)
     layer.add_child(pause); pause.pressed.connect(_pause)
@@ -1067,11 +1077,11 @@ func _mission_tick() -> void:
     if _wrapped_distance(player.global_position, target) < 8.0:
         var reward := 250 + mission_index * 100
         cash += reward
-        if is_instance_valid(progression): progression._save()
         mission_index += 1
         if mission_index >= mission_points.size():
             mission_index = 0
             cash += 1500
+        if is_instance_valid(progression): progression._save()
         _mission_place_marker()
         objective_label.text = "%s  •  CHECKPOINT %d/%d  •  +$%d" % [mission_titles[mission_index],mission_index+1,mission_points.size(),reward]
 
@@ -1079,6 +1089,21 @@ func _start() -> void:
     if state=="busted":
         _restart(); return
     state="playing"; overlay.visible=false; _pause_world(false)
+
+func _toggle_graphics_quality() -> void:
+    graphics_high = not graphics_high
+    if is_instance_valid(world_environment) and world_environment.environment != null:
+        world_environment.environment.glow_enabled = graphics_high
+    if is_instance_valid(sun_light):
+        sun_light.shadow_enabled = graphics_high
+        sun_light.directional_shadow_max_distance = 110.0 if graphics_high else 55.0
+    if graphics_high:
+        get_viewport().msaa_3d = Viewport.MSAA_2X
+        graphics_button.text = "GFX: HIGH"
+    else:
+        get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+        graphics_button.text = "GFX: LOW"
+
 
 func _pause() -> void:
     if state=="playing":
