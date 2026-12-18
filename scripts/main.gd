@@ -451,7 +451,7 @@ func _suburban_house(p: Vector3, two_story: bool) -> void:
     for floor_i in range(floors):
         var wy_side := 1.65 + float(floor_i)*3.25
         for side in [-1.0,1.0]:
-            var side_x := p.x + side*(width*0.5+0.08)
+            var side_x: float = p.x + side*(width*0.5+0.08)
             var back_z := p.z - depth*0.5 - 0.08
             _box(self,Vector3(side_x,wy_side,p.z),Vector3(0.12,1.55,2.0),Color(0.94,0.88,0.72),false)
             _box(self,Vector3(side_x+side*0.07,wy_side,p.z),Vector3(0.08,1.22,1.66),Color(0.055,0.16,0.23),false)
