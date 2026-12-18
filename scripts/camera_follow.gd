@@ -22,8 +22,15 @@ func _process(delta: float) -> void:
     var rear_distance := 20.0 + speed_ratio * 4.0
     var height := 25.0 + speed_ratio * 3.0
     var desired := target.global_position - forward * rear_distance + Vector3(0, height, 0)
-    smooth_position = smooth_position.lerp(desired, clampf(delta * (3.0 + speed_ratio * 1.2), 0.0, 1.0))
     var look_target := target.global_position + forward * (2.5 + speed_ratio * 3.0) + Vector3(0, 0.55, 0)
+    # Prevent the chase camera from passing through nearby buildings or props.
+    var query := PhysicsRayQueryParameters3D.create(look_target + Vector3.UP * 1.2, desired)
+    query.exclude = [target.get_rid()]
+    query.collide_with_areas = false
+    var obstruction := target.get_world_3d().direct_space_state.intersect_ray(query)
+    if not obstruction.is_empty():
+        desired = obstruction.position + obstruction.normal * 0.8
+    smooth_position = smooth_position.lerp(desired, clampf(delta * (3.0 + speed_ratio * 1.2), 0.0, 1.0))
     smooth_look = smooth_look.lerp(look_target, clampf(delta * 5.0, 0.0, 1.0))
     camera.global_position = smooth_position
     camera.look_at(smooth_look, Vector3.UP)
