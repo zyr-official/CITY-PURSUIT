@@ -28,8 +28,8 @@ var detachable_panels: Dictionary = {}
 var detached_parts: Dictionary = {}
 var jump_cooldown := 0.0
 
-const WORLD_HALF := 280.0
-const WORLD_SIZE := 560.0
+const WORLD_HALF := 200.0
+const WORLD_SIZE := 400.0
 const PROFILES := {
     "sport": {"max": 43.0, "boost": 53.0, "accel": 22.0, "brake": 38.0, "turn": 1.82, "grip": 9.0, "mass": 1.0},
     "muscle": {"max": 39.0, "boost": 49.0, "accel": 25.0, "brake": 34.0, "turn": 1.48, "grip": 7.0, "mass": 1.18},
