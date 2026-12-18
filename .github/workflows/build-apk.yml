@@ -85,6 +85,19 @@ jobs:
           echo "--- APK native ABIs ---"
           unzip -l build/CITY-PURSUIT.apk | grep -E "lib/(armeabi-v7a|arm64-v8a)/.*\.so$"
 
+      - name: Upload generated GLB vehicle assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: CITY-PURSUIT-GLB-VEHICLES
+          path: |
+            assets/cars/apex_gt_r.glb
+            assets/cars/vortex_x.glb
+            assets/cars/ironclad_v8.glb
+            assets/cars/trailhawk_4x4.glb
+            assets/cars/night_runner.glb
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
