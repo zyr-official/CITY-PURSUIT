@@ -205,7 +205,7 @@ func _car(pos: Vector3, col: Color, cop: bool) -> CharacterBody3D:
             cm.top_radius=0.37; cm.bottom_radius=0.37; cm.height=0.24
             wheel.mesh=cm
             wheel.rotation_degrees.z=90
-            wheel.position=Vector3(x,-0.22,z)
+            wheel.position=Vector3(x,-0.055,z)
             var wm:=StandardMaterial3D.new()
             wm.albedo_color=Color(0.012,0.016,0.02)
             wheel.material_override=wm
