@@ -586,7 +586,7 @@ func _vehicles() -> void:
     engine_audio.set("target", player)
     player.add_child(engine_audio)
     _add_player_headlights(player)
-    police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
+    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"variant_police")
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
     police.target=player
@@ -623,7 +623,9 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
 
     # Real textured glTF vehicle model (CC0 asset pack).
     var model_path := "res://assets/cars/" + model_file
-    var packed := load(model_path) as PackedScene
+    var packed: PackedScene = null
+    if not model_file.begins_with("variant_"):
+        packed = load(model_path) as PackedScene
     if model_file.begins_with("variant_"):
         _make_lowpoly_vehicle(c, model_file.trim_prefix("variant_"), col)
     elif packed != null:
@@ -691,6 +693,10 @@ func _make_lowpoly_vehicle(root: Node3D, kind: String, paint: Color) -> void:
         cabin_z = -0.05
         cabin_height = 0.92
         cabin_width = 1.72
+    elif kind == "police":
+        body_len = 4.25
+        cabin_len = 2.15
+        cabin_z = -0.15
     elif kind == "suv":
         body_len = 4.1
         cabin_len = 2.35
@@ -741,7 +747,14 @@ func _make_lowpoly_vehicle(root: Node3D, kind: String, paint: Color) -> void:
             hub_mat.albedo_color = Color(0.56,0.6,0.64)
             hub.material_override = hub_mat
             root.add_child(hub)
-    if kind == "pickup":
+    if kind == "police":
+        var black := StandardMaterial3D.new()
+        black.albedo_color = Color(0.025,0.03,0.04)
+        _box_mat(root,Vector3(0,0.94,-1.45),Vector3(1.9,0.22,1.05),black)
+        _box_mat(root,Vector3(0,0.94,1.45),Vector3(1.9,0.22,1.05),black)
+        _box_mat(root,Vector3(0,0.72,0.0),Vector3(2.0,0.18,3.0),black)
+        _box_mat(root,Vector3(0,1.82,-0.05),Vector3(1.18,0.12,0.42),black)
+    elif kind == "pickup":
         _box_mat(root,Vector3(0,0.94,1.25),Vector3(1.7,0.55,1.1),trim_mat)
         _box_mat(root,Vector3(0,1.2,1.25),Vector3(1.5,0.08,0.9),trim_mat)
         _box_mat(root,Vector3(0,1.68,-0.65),Vector3(1.25,0.08,0.08),trim_mat)
