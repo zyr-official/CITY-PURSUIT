@@ -113,7 +113,7 @@ func _build_world() -> void:
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -30, 0)
     sun.light_energy = 1.25
-    sun.shadow_enabled = true
+    sun.shadow_enabled = false
     sun.directional_shadow_max_distance = 90.0
     add_child(sun)
     _add_box(self, Vector3(0, -0.65, -500), Vector3(180, 1, 1200), Color(0.10, 0.18, 0.14), true)
@@ -128,7 +128,7 @@ func _build_city() -> void:
         _add_box(self, Vector3(-3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
         _add_box(self, Vector3(3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
     for x in [-22, -15, 15, 22]:
-        for z in range(-1080, 80, 40):
+        for z in range(-1080, 80, 56):
             var h := randf_range(9.0, 23.0)
             var w := randf_range(7.0, 10.0)
             var d := randf_range(10.0, 15.0)
@@ -136,8 +136,8 @@ func _build_city() -> void:
             _add_box(self, Vector3(x, h * 0.5 - 0.1, z), Vector3(w, h, d), tint, true)
             var face_x: float = x + (w * 0.5 + 0.035) if x < 0 else x - (w * 0.5 + 0.035)
             for floor_index in range(1, int(h / 3.2)):
-                for window_index in range(3):
-                    var wz := z - d * 0.32 + float(window_index) * d * 0.32
+                for window_index in range(2):
+                    var wz := z - d * 0.25 + float(window_index) * d * 0.5
                     var window_color := Color(0.18, 0.58, 0.78) if randf() > 0.22 else Color(0.95, 0.68, 0.28)
                     _add_box(self, Vector3(face_x, float(floor_index) * 3.0, wz), Vector3(0.045, 1.15, 1.35), window_color, false)
             _add_box(self, Vector3(x, h - 0.05, z), Vector3(w + 0.35, 0.18, d + 0.35), Color(0.28, 0.32, 0.38), false)
