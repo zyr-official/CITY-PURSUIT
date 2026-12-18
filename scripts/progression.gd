@@ -213,7 +213,7 @@ func _apply_vehicle() -> void:
             player.add_child(visual)
     if player.has_method("_refresh_vehicle_visual"):
         player.call("_refresh_vehicle_visual")
-    var profiles: Array[String] = ["sport", "sport", "offroad", "muscle", "muscle", "sport"]
+    var profiles: Array[String] = ["sport", "sport", "offroad", "muscle", "muscle", "sport", "sport", "sport", "muscle", "offroad", "sport"]
     player.set("handling_profile", profiles[selected])
     player.set_meta("selected_vehicle", selected)
     _save()
