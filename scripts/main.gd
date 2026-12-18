@@ -1,6 +1,6 @@
 extends Node3D
 const BLOCK := 70.0
-const RADIUS := 3
+const RADIUS := 2
 const ROAD := 17.0
 var rng := RandomNumberGenerator.new()
 var player: CharacterBody3D
@@ -92,13 +92,13 @@ func _environment() -> void:
     sun.shadow_enabled = true
     sun.directional_shadow_max_distance = 110
     add_child(sun)
-    _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.11,0.16,0.13), false)
+    _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.11,0.16,0.13), true)
 
 func _city() -> void:
     for i in range(-RADIUS,RADIUS+1):
         var p := float(i)*BLOCK
-        _box(self, Vector3(p,-0.12,0), Vector3(ROAD,0.22,560), Color(0.055,0.065,0.078), false)
-        _box(self, Vector3(0,-0.12,p), Vector3(560,0.22,ROAD), Color(0.055,0.065,0.078), false)
+        _box(self, Vector3(p,-0.12,0), Vector3(ROAD,0.22,560), Color(0.055,0.065,0.078), true)
+        _box(self, Vector3(0,-0.12,p), Vector3(560,0.22,ROAD), Color(0.055,0.065,0.078), true)
         _box(self, Vector3(p-10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(p+10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(0,0,p-10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
