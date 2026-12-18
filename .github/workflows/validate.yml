@@ -13,6 +13,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Python for GLB generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate detailed GLB vehicle assets
+        run: |
+          python -m pip install --disable-pip-version-check numpy trimesh
+          python tools/generate_vehicles.py
       - name: Download Godot 4.4.1
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -O godot.zip
