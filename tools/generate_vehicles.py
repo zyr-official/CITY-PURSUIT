@@ -65,10 +65,13 @@ def cabin_shell(width, cab_len, cab_h, body_mat):
         [-half,1.00,zr+.10], [half,1.00,zr+.10],
         [half*.82,cab_h,zr*.72], [-half*.82,cab_h,zr*.72],
     ]
-    faces = [
+    quads = [
         [0,1,2,3], [4,7,6,5], [0,3,7,4], [1,5,6,2],
         [3,2,6,7], [0,4,5,1]
     ]
+    faces = []
+    for q in quads:
+        faces.extend([[q[0],q[1],q[2]],[q[0],q[2],q[3]]])
     mesh = trimesh.Trimesh(vertices=verts, faces=faces, process=True)
     return painted(mesh, body_mat)
 
