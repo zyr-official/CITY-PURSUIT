@@ -7,7 +7,12 @@ const VEHICLES := [
     {"name":"FAISCA RALLY","file":"rally_hatchback_faisca.glb","price":1800,"description":"Fast rally hatchback"},
     {"name":"CANDEIA SEDAN","file":"rally_sedan_candeia.glb","price":2400,"description":"Stable high-speed sedan"},
     {"name":"DENGO STREET","file":"street_coupe_dengo.glb","price":3000,"description":"Street-tuned coupe"},
-    {"name":"BOMBOM GT","file":"street_hatchback_bombom.glb","price":3600,"description":"Aggressive GT hatchback"}
+    {"name":"BOMBOM GT","file":"street_hatchback_bombom.glb","price":3600,"description":"Aggressive GT hatchback"},
+    {"name":"APEX GT-R","file":"procedural:apex_gt","price":4800,"description":"Original aero-focused supercar • twin exhaust • rear wing"},
+    {"name":"VORTEX X","file":"procedural:vortex_x","price":5600,"description":"Wide-body track coupe • splitter • diffuser"},
+    {"name":"IRONCLAD V8","file":"procedural:ironclad","price":6200,"description":"Heavy muscle coupe • supercharger • dual exhaust"},
+    {"name":"TRAILHAWK 4X4","file":"procedural:trailhawk","price":6900,"description":"Off-road pickup • bull bar • roof rack"},
+    {"name":"NIGHT RUNNER","file":"procedural:night_runner","price":7600,"description":"Street interceptor • cyan aero trim • LED light bar"}
 ]
 
 var game: Variant
@@ -28,7 +33,7 @@ var speed_button: Button
 var accel_button: Button
 var total_checkpoints := 0
 var unlock_notice := ""
-const UNLOCK_CHECKPOINTS := [0, 2, 4, 7, 10, 14]
+const UNLOCK_CHECKPOINTS := [0, 2, 4, 7, 10, 14, 18, 22, 27, 32, 38]
 
 func setup(game_node: Node, player_node: CharacterBody3D, hud: CanvasLayer) -> void:
     game = game_node
@@ -190,13 +195,22 @@ func _apply_vehicle() -> void:
     if old_visual != null:
         player.remove_child(old_visual)
         old_visual.queue_free()
-    var model_path := "res://assets/cars/" + str(VEHICLES[selected]["file"])
-    var packed := load(model_path) as PackedScene
-    if packed != null:
-        var visual := packed.instantiate() as Node3D
-        visual.name = "VehicleVisual"
-        visual.rotation.y = PI
-        player.add_child(visual)
+    var vehicle_file := str(VEHICLES[selected]["file"])
+    if vehicle_file.begins_with("procedural:"):
+        var factory := load("res://scripts/vehicle_factory.gd")
+        if factory != null:
+            var visual: Node3D = factory.build(vehicle_file.trim_prefix("procedural:"))
+            visual.name = "VehicleVisual"
+            visual.rotation.y = PI
+            player.add_child(visual)
+    else:
+        var model_path := "res://assets/cars/" + vehicle_file
+        var packed := load(model_path) as PackedScene
+        if packed != null:
+            var visual := packed.instantiate() as Node3D
+            visual.name = "VehicleVisual"
+            visual.rotation.y = PI
+            player.add_child(visual)
     if player.has_method("_refresh_vehicle_visual"):
         player.call("_refresh_vehicle_visual")
     var profiles: Array[String] = ["sport", "sport", "offroad", "muscle", "muscle", "sport"]
