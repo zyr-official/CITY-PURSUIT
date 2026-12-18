@@ -12,4 +12,4 @@ renderer/rendering_method.mobile="gl_compatibility"
 [display]
 window/size/viewport_width=960
 window/size/viewport_height=540
-window/handheld/orientation=1
+window/handheld/orientation=0
