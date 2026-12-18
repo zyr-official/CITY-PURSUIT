@@ -1271,8 +1271,12 @@ func _hud() -> void:
     health_label=_label(rp,Vector2(10,8),14,"CAR 100%")
     nitro_label=_label(rp,Vector2(10,37),14,"NITRO 100%")
     cash_label=_label(rp,Vector2(10,57),14,"$ 0")
-    service_label = _label(layer, Vector2(220, 205), 17, "")
+    service_label = Label.new()
+    service_label.position = Vector2(220, 205)
+    service_label.text = ""
+    service_label.add_theme_font_size_override("font_size", 17)
     service_label.add_theme_color_override("font_color", Color(1.0,0.88,0.35))
+    layer.add_child(service_label)
     var objective_panel := ColorRect.new()
     objective_panel.color = Color(0.015,0.025,0.045,0.78)
     objective_panel.position = Vector2(14,132)
