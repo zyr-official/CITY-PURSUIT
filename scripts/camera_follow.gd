@@ -6,6 +6,7 @@ var smooth_position := Vector3.ZERO
 var smooth_look := Vector3.ZERO
 
 func _ready() -> void:
+    add_to_group("player_camera_follow")
     if is_instance_valid(target):
         var forward := -target.global_transform.basis.z
         smooth_position = target.global_position - forward * 20.0 + Vector3(0, 25.0, 0)
@@ -27,3 +28,15 @@ func _process(delta: float) -> void:
     camera.global_position = smooth_position
     camera.look_at(smooth_look, Vector3.UP)
     camera.fov = lerpf(camera.fov, 54.0 + speed_ratio * 4.0, delta * 2.0)
+
+
+func snap_to_target() -> void:
+    if not is_instance_valid(target) or not is_instance_valid(camera):
+        return
+    var forward := -target.global_transform.basis.z
+    var speed := absf(float(target.get("current_speed")))
+    var ratio := clampf(speed / 40.0, 0.0, 1.0)
+    smooth_position = target.global_position - forward * (20.0 + ratio * 4.0) + Vector3(0,25.0 + ratio * 3.0,0)
+    smooth_look = target.global_position + forward * (2.5 + ratio * 3.0) + Vector3(0,0.55,0)
+    camera.global_position = smooth_position
+    camera.look_at(smooth_look, Vector3.UP)
