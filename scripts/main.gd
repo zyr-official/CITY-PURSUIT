@@ -831,6 +831,35 @@ func _vehicles() -> void:
         t.travel_direction=dir
         t.cruise_speed=rng.randf_range(8,14)
 
+    # Parked vehicles make the sidewalks and curb lanes feel inhabited.
+    # Keep a deliberately small fixed set so low-end Android devices stay smooth.
+    var parked_slots: Array[Vector3] = [
+        Vector3(-11.35,0.03,-205.0),
+        Vector3(11.35,0.03,-145.0),
+        Vector3(-11.35,0.03,145.0),
+        Vector3(11.35,0.03,205.0),
+        Vector3(-205.0,0.03,-11.35),
+        Vector3(-145.0,0.03,11.35),
+        Vector3(145.0,0.03,-11.35),
+        Vector3(205.0,0.03,11.35)
+    ]
+    var parked_colors: Array[Color] = [
+        Color(0.82,0.12,0.07), Color(0.08,0.12,0.16),
+        Color(0.76,0.72,0.59), Color(0.12,0.34,0.24),
+        Color(0.72,0.73,0.76), Color(0.88,0.57,0.08),
+        Color(0.16,0.22,0.58), Color(0.32,0.30,0.28)
+    ]
+    var parked_models: Array[String] = [
+        "variant_suv","variant_hatch","variant_pickup","variant_van",
+        "variant_taxi","variant_hatch","variant_suv","variant_pickup"
+    ]
+    for i in range(parked_slots.size()):
+        var parked := _car(parked_slots[i],parked_colors[i],false,parked_models[i])
+        parked.name = "ParkedVehicle_%02d" % i
+        parked.rotation.y = PI/2.0 if i >= 4 else 0.0
+        parked.set_physics_process(false)
+        parked.set_process(false)
+
 func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterBody3D:
     var c := CharacterBody3D.new()
     c.position = pos
