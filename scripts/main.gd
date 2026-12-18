@@ -81,7 +81,8 @@ func _add_key(action: String, key: Key) -> void:
 func _build_world() -> void:
     var world := WorldEnvironment.new()
     var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color(0.42, 0.62, 0.82)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.62, 0.7, 0.82)
     env.ambient_light_energy = 0.8
