@@ -438,19 +438,36 @@ func _tree(p: Vector3) -> void:
             cone_node.material_override = green
             add_child(cone_node)
     else:
-        var crown_colors := [Color(0.32,0.62,0.16),Color(0.42,0.70,0.19),Color(0.22,0.49,0.14)]
-        for i in range(4):
+        # Visible angled limbs make broadleaf trees read as trees rather than stacked blobs.
+        for branch_i in range(4):
+            var angle := TAU * float(branch_i) / 4.0 + rng.randf_range(-0.18,0.18)
+            var branch := MeshInstance3D.new()
+            var branch_mesh := CylinderMesh.new()
+            branch_mesh.top_radius = 0.075
+            branch_mesh.bottom_radius = 0.14
+            branch_mesh.height = 1.75
+            branch_mesh.radial_segments = 5
+            branch.mesh = branch_mesh
+            branch.position = p + Vector3(cos(angle)*0.58,2.55,sin(angle)*0.58)
+            branch.rotation.z = cos(angle) * -0.62
+            branch.rotation.x = sin(angle) * 0.62
+            var branch_mat := StandardMaterial3D.new()
+            branch_mat.albedo_color = Color(0.34,0.19,0.09)
+            branch.material_override = branch_mat
+            add_child(branch)
+        var crown_colors := [Color(0.32,0.62,0.16),Color(0.42,0.70,0.19),Color(0.22,0.49,0.14),Color(0.53,0.73,0.25)]
+        for i in range(7):
             var crown := MeshInstance3D.new()
             var blob := SphereMesh.new()
-            blob.radial_segments = 5
-            blob.rings = 3
-            blob.radius = rng.randf_range(1.0,1.45)
+            blob.radial_segments = 6
+            blob.rings = 4
+            blob.radius = rng.randf_range(0.85,1.35)
             blob.height = blob.radius*1.65
             crown.mesh = blob
-            crown.position = p+Vector3(rng.randf_range(-0.75,0.75),3.25+rng.randf_range(-0.25,0.8),rng.randf_range(-0.75,0.75))
-            crown.scale = Vector3(1.0,0.9,1.0)
+            crown.position = p+Vector3(rng.randf_range(-1.0,1.0),3.15+rng.randf_range(-0.25,1.05),rng.randf_range(-1.0,1.0))
+            crown.scale = Vector3(rng.randf_range(0.85,1.15),rng.randf_range(0.8,1.1),rng.randf_range(0.85,1.15))
             var leaves := StandardMaterial3D.new()
-            leaves.albedo_color = crown_colors[i%3]
+            leaves.albedo_color = crown_colors[i%4]
             leaves.roughness = 1.0
             crown.material_override = leaves
             add_child(crown)
