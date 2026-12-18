@@ -18,6 +18,8 @@ const ACCEL := 19.0
 const BRAKE := 34.0
 const TURN := 1.9
 const GRIP := 7.5
+const WORLD_HALF := 280.0
+const WORLD_SIZE := 560.0
 
 func _ready() -> void:
     vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
@@ -73,6 +75,7 @@ func _physics_process(delta: float) -> void:
     velocity = forward * current_speed + right * lateral_speed
     velocity.y = -0.5
     move_and_slide()
+    _wrap_world_position()
 
     var hit_wall := false
     for i in range(get_slide_collision_count()):
@@ -85,3 +88,26 @@ func _physics_process(delta: float) -> void:
         current_speed *= 0.55
         health = maxf(0.0, health - clampf(impact * 0.48, 8.0, 24.0))
         hit_cooldown = 0.75
+
+
+func _wrap_world_position() -> void:
+    var p := global_position
+    var wrapped := false
+    if p.x >= WORLD_HALF:
+        p.x -= WORLD_SIZE
+        wrapped = true
+    elif p.x < -WORLD_HALF:
+        p.x += WORLD_SIZE
+        wrapped = true
+    if p.z >= WORLD_HALF:
+        p.z -= WORLD_SIZE
+        wrapped = true
+    elif p.z < -WORLD_HALF:
+        p.z += WORLD_SIZE
+        wrapped = true
+    if wrapped:
+        global_position = p
+        # Keep the chase camera from interpolating across the entire map.
+        for node in get_tree().get_nodes_in_group("player_camera_follow"):
+            if node.has_method("snap_to_target"):
+                node.snap_to_target()
