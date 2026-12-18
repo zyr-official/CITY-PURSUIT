@@ -25,6 +25,8 @@ var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vecto
 var checkpoint_marker: MeshInstance3D
 var progression: Node
 var backup_police: Node3D
+var police_helicopter: Node3D
+var roadblock_cooldown := 0.0
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
@@ -54,6 +56,11 @@ func _ready() -> void:
     _special_city_assets()
     _reference_city_props()
     _reference_city_environment()
+    var advanced_world := Node3D.new()
+    advanced_world.name = "AdvancedDistrictWorld"
+    advanced_world.set_script(load("res://scripts/advanced_world.gd"))
+    add_child(advanced_world)
+    advanced_world.build(self)
     _vehicles()
     _mission_setup()
     _camera()
@@ -94,6 +101,8 @@ func _process(delta: float) -> void:
     if d > 150.0: stars = 0
     info_label.text = ("POLICE LOST" if stars == 0 else "WANTED " + "★".repeat(stars)) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
     _update_backup_police(stars)
+    _update_helicopter(stars, delta)
+    _update_roadblock(stars, delta)
     cash_label.text = "$ %d" % cash
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
@@ -122,9 +131,62 @@ func _update_backup_police(stars: int) -> void:
         backup_police.name = "BackupPolice"
         backup_police.set_script(load("res://scripts/police.gd"))
         backup_police.set("target", player)
+        backup_police.set("pursuit_mode", "flanker")
     elif is_instance_valid(backup_police):
         backup_police.set("target", player)
         backup_police.set("chase_speed", 32.0 if stars >= 3 else 27.0)
+        backup_police.set("pursuit_mode", "flanker")
+
+func _update_helicopter(stars: int, delta: float) -> void:
+    if stars >= 3 and not is_instance_valid(police_helicopter):
+        police_helicopter = Node3D.new()
+        police_helicopter.name = "PoliceHelicopter"
+        police_helicopter.set_script(load("res://scripts/helicopter.gd"))
+        add_child(police_helicopter)
+        police_helicopter.set("target", player)
+    elif stars < 3 and is_instance_valid(police_helicopter):
+        police_helicopter.queue_free()
+        police_helicopter = null
+
+func _update_roadblock(stars: int, delta: float) -> void:
+    roadblock_cooldown = maxf(0.0, roadblock_cooldown - delta)
+    if stars < 3 or roadblock_cooldown > 0.0 or not is_instance_valid(player):
+        return
+    roadblock_cooldown = 28.0
+    var forward: Vector3 = -player.global_transform.basis.z
+    var side: Vector3 = player.global_transform.basis.x
+    var center := player.global_position + forward * 48.0
+    center.y = 0.0
+    var root := Node3D.new()
+    root.name = "TemporaryPoliceRoadblock"
+    root.global_position = center
+    root.look_at(center + forward, Vector3.UP)
+    add_child(root)
+    for i in range(3):
+        var barrier := StaticBody3D.new()
+        barrier.position = side * (float(i)-1.0) * 5.2
+        var shape_node := CollisionShape3D.new()
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(4.5, 1.15, 0.55)
+        shape_node.shape = shape
+        shape_node.position.y = 0.75
+        barrier.add_child(shape_node)
+        var mesh_node := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = shape.size
+        mesh_node.mesh = mesh
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.95,0.28,0.035) if i != 1 else Color(0.12,0.18,0.22)
+        mesh_node.material_override = material
+        mesh_node.position.y = 0.75
+        barrier.add_child(mesh_node)
+        root.add_child(barrier)
+    var cleanup := Timer.new()
+    cleanup.one_shot = true
+    cleanup.wait_time = 14.0
+    cleanup.timeout.connect(root.queue_free)
+    root.add_child(cleanup)
+    cleanup.start()
 
 
 func _wrapped_distance(a: Vector3, b: Vector3) -> float:
@@ -823,6 +885,7 @@ func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
     player.name="PlayerCar"
     player.set_script(load("res://scripts/car.gd"))
+    player.set("handling_profile", "sport")
     var engine_audio := AudioStreamPlayer3D.new()
     engine_audio.name = "EngineAudio"
     engine_audio.set_script(load("res://scripts/engine_audio.gd"))
