@@ -8,11 +8,11 @@ const VEHICLES := [
     {"name":"CANDEIA SEDAN","file":"rally_sedan_candeia.glb","price":2400,"description":"Stable high-speed sedan"},
     {"name":"DENGO STREET","file":"street_coupe_dengo.glb","price":3000,"description":"Street-tuned coupe"},
     {"name":"BOMBOM GT","file":"street_hatchback_bombom.glb","price":3600,"description":"Aggressive GT hatchback"},
-    {"name":"APEX GT-R","file":"procedural:apex_gt","price":4800,"description":"Original aero-focused supercar • twin exhaust • rear wing"},
-    {"name":"VORTEX X","file":"procedural:vortex_x","price":5600,"description":"Wide-body track coupe • splitter • diffuser"},
-    {"name":"IRONCLAD V8","file":"procedural:ironclad","price":6200,"description":"Heavy muscle coupe • supercharger • dual exhaust"},
-    {"name":"TRAILHAWK 4X4","file":"procedural:trailhawk","price":6900,"description":"Off-road pickup • bull bar • roof rack"},
-    {"name":"NIGHT RUNNER","file":"procedural:night_runner","price":7600,"description":"Street interceptor • cyan aero trim • LED light bar"}
+    {"name":"APEX GT-R","file":"apex_gt_r.glb","price":4800,"description":"Detailed GT-R body • sculpted panels • alloy wheels"},
+    {"name":"VORTEX X","file":"vortex_x.glb","price":5600,"description":"Track coupe • racing stripes • front splitter • rear wing"},
+    {"name":"IRONCLAD V8","file":"ironclad_v8.glb","price":6200,"description":"Muscle body • hood scoop • dual exhaust"},
+    {"name":"TRAILHAWK 4X4","file":"trailhawk_4x4.glb","price":6900,"description":"4x4 pickup • cargo bed • reinforced bull bar"},
+    {"name":"NIGHT RUNNER","file":"night_runner.glb","price":7600,"description":"Interceptor coupe • cyan trim • red/blue roof lightbar"}
 ]
 
 var game: Variant
