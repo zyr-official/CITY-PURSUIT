@@ -70,17 +70,22 @@ func _ready() -> void:
     add_child(static_world_body)
     _input_setup()
     _environment()
+    await get_tree().process_frame
     _make_asphalt_material()
     _city()
+    await get_tree().process_frame
     _street_details()
+    await get_tree().process_frame
     _special_city_assets()
     _reference_city_props()
+    await get_tree().process_frame
     _reference_city_environment()
     var advanced_world := Node3D.new()
     advanced_world.name = "AdvancedDistrictWorld"
     advanced_world.set_script(load("res://scripts/advanced_world.gd"))
     add_child(advanced_world)
     advanced_world.build(self)
+    await get_tree().process_frame
     _vehicles()
     _mission_setup()
     _camera()
@@ -978,7 +983,8 @@ func _vehicles() -> void:
     police.set_script(load("res://scripts/police.gd"))
     police.target=player
     var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5),Color(0.08,0.1,0.12),Color(0.9,0.88,0.78),Color(0.12,0.32,0.68)]
-    for i in range(24):
+    var traffic_count := 12 if OS.has_feature("mobile") else 24
+    for i in range(traffic_count):
         var horizontal:=i%2==0
         var road:=float(rng.randi_range(-RADIUS,RADIUS))*BLOCK
         var lane:=rng.randf_range(-5.3,5.3)
