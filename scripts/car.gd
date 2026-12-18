@@ -27,6 +27,8 @@ var rollover_direction := 1.0
 var detachable_panels: Dictionary = {}
 var detached_parts: Dictionary = {}
 var jump_cooldown := 0.0
+var nitro_exhaust: Array[CPUParticles3D] = []
+var drift_particles: Array[CPUParticles3D] = []
 
 const WORLD_HALF := 200.0
 const WORLD_SIZE := 400.0
@@ -64,6 +66,57 @@ func _ready() -> void:
     smoke_mesh.rings = 3
     smoke_particles.mesh = smoke_mesh
     add_child(smoke_particles)
+
+func enable_player_effects() -> void:
+    # Lightweight CPU particles are reserved for the player vehicle only.
+    # This keeps traffic and parked cars inexpensive on low-end Android phones.
+    for side in [-1.0, 1.0]:
+        var exhaust := CPUParticles3D.new()
+        exhaust.name = "NitroExhaust_%s" % str(side)
+        exhaust.position = Vector3(side * 0.38, 0.42, 2.18)
+        exhaust.amount = 10
+        exhaust.lifetime = 0.22
+        exhaust.emitting = false
+        exhaust.direction = Vector3(0.0, 0.0, 1.0)
+        exhaust.spread = 9.0
+        exhaust.initial_velocity_min = 2.0
+        exhaust.initial_velocity_max = 4.2
+        exhaust.gravity = Vector3.ZERO
+        exhaust.scale_amount_min = 0.10
+        exhaust.scale_amount_max = 0.22
+        exhaust.color = Color(1.0, 0.48, 0.12, 0.92)
+        var flame_mesh := SphereMesh.new()
+        flame_mesh.radius = 0.12
+        flame_mesh.height = 0.24
+        flame_mesh.radial_segments = 6
+        flame_mesh.rings = 3
+        exhaust.mesh = flame_mesh
+        add_child(exhaust)
+        nitro_exhaust.append(exhaust)
+
+        var tire_smoke := CPUParticles3D.new()
+        tire_smoke.name = "DriftSmoke_%s" % str(side)
+        tire_smoke.position = Vector3(side * 0.78, 0.24, 1.48)
+        tire_smoke.amount = 8
+        tire_smoke.lifetime = 0.38
+        tire_smoke.emitting = false
+        tire_smoke.direction = Vector3(0.0, 1.0, 0.0)
+        tire_smoke.spread = 24.0
+        tire_smoke.initial_velocity_min = 0.25
+        tire_smoke.initial_velocity_max = 0.9
+        tire_smoke.gravity = Vector3(0.0, 0.35, 0.0)
+        tire_smoke.scale_amount_min = 0.08
+        tire_smoke.scale_amount_max = 0.2
+        tire_smoke.color = Color(0.42, 0.45, 0.49, 0.42)
+        var smoke_mesh := SphereMesh.new()
+        smoke_mesh.radius = 0.13
+        smoke_mesh.height = 0.26
+        smoke_mesh.radial_segments = 6
+        smoke_mesh.rings = 3
+        tire_smoke.mesh = smoke_mesh
+        add_child(tire_smoke)
+        drift_particles.append(tire_smoke)
+
 
 func _refresh_vehicle_visual() -> void:
     vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
@@ -125,6 +178,12 @@ func _physics_process(delta: float) -> void:
     var lateral_speed := velocity.dot(right)
     lateral_speed = move_toward(lateral_speed, lateral_target, grip * delta * maxf(absf(current_speed), 4.0))
     drift_amount = lerpf(drift_amount, clampf(absf(lateral_speed) / 12.0, 0.0, 1.0), delta * 5.0)
+    for exhaust in nitro_exhaust:
+        if is_instance_valid(exhaust):
+            exhaust.emitting = boost
+    for tire_smoke in drift_particles:
+        if is_instance_valid(tire_smoke):
+            tire_smoke.emitting = handbrake and absf(current_speed) > 8.0
     rollover_timer = maxf(0.0, rollover_timer - delta)
     var normal_roll := -steer * speed_ratio * 0.09 - signf(lateral_speed) * drift_amount * 0.035
     if rollover_timer > 0.0:
