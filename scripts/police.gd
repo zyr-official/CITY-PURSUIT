@@ -8,6 +8,9 @@ var path_points: Array[Vector2] = []
 var path_index := 0
 var nav := AStarGrid2D.new()
 var nav_ready := false
+var red_light: OmniLight3D
+var blue_light: OmniLight3D
+var siren_clock := 0.0
 
 func _ready() -> void:
     nav.region = Rect2i(0, 0, 113, 113)
@@ -24,8 +27,13 @@ func _ready() -> void:
             if dx > 10.0 and dz > 10.0:
                 nav.set_point_solid(Vector2i(x, z), true)
     nav_ready = true
+    red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
+    blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
 
 func _physics_process(delta: float) -> void:
+    siren_clock += delta
+    if is_instance_valid(red_light): red_light.light_energy = 2.8 if fmod(siren_clock,0.5) < 0.25 else 0.12
+    if is_instance_valid(blue_light): blue_light.light_energy = 2.8 if fmod(siren_clock,0.5) >= 0.25 else 0.12
     if not nav_ready:
         _ready()
     if not is_instance_valid(target):
@@ -53,6 +61,17 @@ func _physics_process(delta: float) -> void:
     velocity = -global_transform.basis.z * speed
     velocity.y = -0.5
     move_and_slide()
+
+
+func _make_beacon(local_pos: Vector3, tint: Color) -> OmniLight3D:
+    var light := OmniLight3D.new()
+    light.position = local_pos
+    light.light_color = tint
+    light.light_energy = 2.8
+    light.omni_range = 8.0
+    light.shadow_enabled = false
+    add_child(light)
+    return light
 
 func _refresh_path() -> void:
     if not nav_ready:
