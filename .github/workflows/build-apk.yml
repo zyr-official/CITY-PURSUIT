@@ -58,6 +58,10 @@ jobs:
           godot --headless --path . --export-debug "Android" build/CITY-PURSUIT.apk
           test -s build/CITY-PURSUIT.apk
           ls -lh build/CITY-PURSUIT.apk
+          echo "--- APK package metadata ---"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging build/CITY-PURSUIT.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|native-code:)" || true
+          echo "--- APK native ABIs ---"
+          unzip -l build/CITY-PURSUIT.apk | grep -E "lib/(armeabi-v7a|arm64-v8a)/.*\.so$"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
