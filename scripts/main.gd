@@ -1308,10 +1308,19 @@ func _mission_tick() -> void:
     var condition_met := at_checkpoint
     match mission_index:
         1:
-            requirement = "DELIVER WITHIN 60 SECONDS"
+            requirement = "DELIVER WITHIN %02d SECONDS" % maxi(0, ceili(60.0 - mission_elapsed))
             if mission_elapsed > 60.0:
                 mission_elapsed = 0.0
-            condition_met = at_checkpoint and mission_elapsed <= 60.0
+                var alternate_targets: Array[Vector3] = []
+                for candidate in mission_points:
+                    if _wrapped_distance(player.global_position, candidate) > 70.0:
+                        alternate_targets.append(candidate)
+                if not alternate_targets.is_empty():
+                    mission_points[mission_index] = alternate_targets[rng.randi_range(0, alternate_targets.size() - 1)]
+                _mission_place_marker()
+                objective_label.text = "DELIVERY FAILED  •  NEW ROUTE ASSIGNED"
+                return
+            condition_met = at_checkpoint
         2:
             requirement = "REACH CHECKPOINT WITH 2+ WANTED STARS"
             condition_met = at_checkpoint and wanted_heat >= 15.0
