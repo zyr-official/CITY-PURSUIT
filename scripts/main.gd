@@ -1514,7 +1514,7 @@ func _begin_run() -> void:
 func _show_chase_results(result_title: String) -> void:
     title_label.text = result_title
     var earned := maxi(0, cash - run_start_cash)
-    message_label.text = "CHASE REPORT\nTIME  %02d:%02d     DISTANCE  %.1f KM\\nTOP SPEED  %d KM/H     MAX WANTED  %d/4\\nCHECKPOINTS  %d     IMPACTS  %d\\nREWARDS EARNED  $%d" % [int(clock / 60.0), int(clock) % 60, run_distance / 1000.0, int(run_peak_speed), run_peak_wanted, run_checkpoints, run_collisions, earned]
+    message_label.text = "CHASE REPORT\nTIME  %02d:%02d     DISTANCE  %.1f KM\nTOP SPEED  %d KM/H     MAX WANTED  %d/4\nCHECKPOINTS  %d     IMPACTS  %d\nREWARDS EARNED  $%d" % [int(clock / 60.0), int(clock) % 60, run_distance / 1000.0, int(run_peak_speed), run_peak_wanted, run_checkpoints, run_collisions, earned]
     start_button.text = "RUN AGAIN"
     overlay.visible = true
     run_started = false
