@@ -11,6 +11,7 @@ var police_label: Label
 var info_label: Label
 var health_label: Label
 var nitro_label: Label
+var fuel_label: Label
 var overlay: ColorRect
 var title_label: Label
 var message_label: Label
@@ -87,6 +88,7 @@ func _process(delta: float) -> void:
     speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
+    fuel_label.text = "FUEL %d%%" % int(player.fuel)
     _mission_tick()
     # Distance must respect the wrapped world seam, otherwise the HUD and
     # escape logic think a nearby police car is 560m away after a wrap.
@@ -1391,7 +1393,7 @@ func _service_station_tick(delta: float) -> void:
     if distance > 13.0:
         service_label.text = ""
         return
-    service_label.text = "SERVICE BAY  •  PRESS R / FIX  •  $250"
+    service_label.text = "SERVICE BAY  •  REPAIR + REFUEL  •  R / FIX  •  $250"
     if Input.is_action_just_pressed("service") and service_cooldown <= 0.0:
         if cash < 250:
             service_label.text = "NOT ENOUGH CASH  •  NEED $250"
@@ -1401,6 +1403,7 @@ func _service_station_tick(delta: float) -> void:
         player.health = 100.0
         player.engine_health = 100.0
         player.nitro = 100.0
+        player.fuel = 100.0
         for i in range(player.wheel_health.size()):
             player.wheel_health[i] = 100.0
         player.damage_level = 0
