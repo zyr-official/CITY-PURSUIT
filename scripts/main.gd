@@ -79,6 +79,13 @@ func _ready() -> void:
     await get_tree().process_frame
     _toy_landmarks()
     await get_tree().process_frame
+    # Populate sidewalks with the dedicated 3D street-prop library.
+    var street_props := Node3D.new()
+    street_props.name = "StreetProps"
+    street_props.set_script(load("res://scripts/city_props.gd"))
+    add_child(street_props)
+    street_props.call("build", self)
+    await get_tree().process_frame
     _apply_mobile_visibility_budget()
     _vehicles()
     _mission_setup()
@@ -426,34 +433,107 @@ func _building_box(p: Vector3, size: Vector3, tint: Color) -> void:
     _box(self,p,size,tint,true)
 
 func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
+    # Each block gets a different architectural silhouette rather than a row
+    # of identical cubes: pitched roofs, corner turrets, balconies and shops.
     _building_box(p,s,tint)
-    var roof := tint.darkened(0.12)
-    _box(self,p+Vector3(0,s.y*0.5+0.12,0),Vector3(s.x+0.5,0.24,s.z+0.5),roof,false)
+    var variant := rng.randi_range(0,4)
+    var roof := tint.darkened(0.16)
+    var top := p.y + s.y * 0.5
+    var front := p.z + s.z * 0.5
+    var side := p.x + s.x * 0.5
     var floors := maxi(2,roundi(s.y/3.1))
-    for f in range(floors):
-        var wy := p.y-s.y*0.5+1.9+float(f)*3.1
-        for col in range(2):
-            var wx := -s.x*0.27+float(col)*s.x*0.54
-            var glass := Color("#B9D9E7") if (f+col)%3!=0 else tint.darkened(0.24)
-            _box(self,p+Vector3(wx,wy,s.z*0.5+0.045),Vector3(1.25,1.05,0.07),glass,false)
-            _box(self,p+Vector3(s.x*0.5+0.045,wy,wx),Vector3(0.07,1.05,1.25),glass,false)
-    _box(self,p+Vector3(-s.x*0.22,-s.y*0.5+1.05,s.z*0.5+0.07),Vector3(1.15,2.0,0.08),tint.darkened(0.38),false)
-    var awning_color: Color = [Color("#F2C14E"),Color("#C4554A"),Color("#3E6E73")][rng.randi_range(0,2)]
-    var awning := _box(self,p+Vector3(0,-s.y*0.5+2.55,s.z*0.5+0.42),Vector3(s.x*0.78,0.18,0.9),awning_color,false)
-    awning.rotation.x = deg_to_rad(-8.0)
-    if rng.randf()>0.5:
-        _box(self,p+Vector3(s.x*0.22,s.y*0.5+0.55,-s.z*0.2),Vector3(2.0,1.1,2.0),roof,false)
+
+    if variant == 0:
+        var gable := MeshInstance3D.new()
+        var gable_mesh := PrismMesh.new()
+        gable_mesh.size = Vector3(s.x + 1.0, 2.2, s.z + 1.0)
+        gable.mesh = gable_mesh
+        gable.position = p + Vector3(0, s.y * 0.5 + 1.05, 0)
+        gable.material_override = _flat_material(roof)
+        add_child(gable)
+    elif variant == 1:
+        var tower := MeshInstance3D.new()
+        var tower_mesh := CylinderMesh.new()
+        tower_mesh.top_radius = 1.55
+        tower_mesh.bottom_radius = 1.8
+        tower_mesh.height = s.y + 1.7
+        tower_mesh.radial_segments = 10
+        tower.mesh = tower_mesh
+        tower.position = p + Vector3(-s.x * 0.38, 0.0, -s.z * 0.34)
+        tower.material_override = _flat_material(tint.lightened(0.08))
+        add_child(tower)
+        var cap := MeshInstance3D.new()
+        var cap_mesh := CylinderMesh.new()
+        cap_mesh.top_radius = 0.0
+        cap_mesh.bottom_radius = 2.0
+        cap_mesh.height = 1.35
+        cap_mesh.radial_segments = 10
+        cap.mesh = cap_mesh
+        cap.position = p + Vector3(-s.x * 0.38, s.y * 0.5 + 2.15, -s.z * 0.34)
+        cap.material_override = _flat_material(roof)
+        add_child(cap)
     else:
-        var tank := MeshInstance3D.new()
-        var tank_mesh := CylinderMesh.new()
-        tank_mesh.top_radius=0.7
-        tank_mesh.bottom_radius=0.7
-        tank_mesh.height=1.25
-        tank_mesh.radial_segments=8
-        tank.mesh=tank_mesh
-        tank.position=p+Vector3(0,s.y*0.5+0.85,0)
-        tank.material_override=_flat_material(roof)
-        add_child(tank)
+        _box(self,p+Vector3(0,top+0.18,0),Vector3(s.x+0.5,0.36,s.z+0.5),roof,false)
+        for edge in [-1.0,1.0]:
+            _box(self,p+Vector3(edge*(s.x*0.5+0.12),top+0.48,0),Vector3(0.18,0.6,s.z+0.55),roof,false)
+        _box(self,p+Vector3(0,top+0.48,-s.z*0.5-0.12),Vector3(s.x+0.55,0.6,0.18),roof,false)
+
+    # Recessed-looking window bays, lintels and occasional balconies.
+    for floor in range(floors):
+        var wy := p.y - s.y * 0.5 + 1.9 + float(floor) * 3.1
+        for column in range(2):
+            var wx := -s.x * 0.27 + float(column) * s.x * 0.54
+            var glass := Color("#B9D9E7") if (floor + column + variant) % 3 != 0 else Color("#526D7B")
+            _box(self,p+Vector3(wx,wy,front+0.045),Vector3(1.3,1.18,0.075),glass,false)
+            _box(self,p+Vector3(wx,wy+0.67,front+0.09),Vector3(1.42,0.09,0.12),roof.lightened(0.12),false)
+            _box(self,p+Vector3(side+0.045,wy,wx),Vector3(0.075,1.18,1.3),glass,false)
+        if variant == 2 and floor > 0 and floor % 2 == 1:
+            var balcony_z := front + 0.72
+            _box(self,p+Vector3(0,wy-0.72,balcony_z),Vector3(s.x*0.72,0.14,1.1),roof,false)
+            _box(self,p+Vector3(0,wy-0.18,balcony_z+0.48),Vector3(s.x*0.72,0.12,0.1),Color("#D7E0E2"),false)
+            for rail_x in [-s.x*0.32,-s.x*0.16,0.0,s.x*0.16,s.x*0.32]:
+                _box(self,p+Vector3(rail_x,wy-0.45,balcony_z+0.48),Vector3(0.055,0.55,0.055),Color("#D7E0E2"),false)
+
+    # Ground-floor shopfront with display glazing and a legible sign.
+    var ground_y := p.y - s.y * 0.5 + 1.45
+    if variant == 3 or rng.randf() > 0.48:
+        _box(self,p+Vector3(0,ground_y,front+0.07),Vector3(s.x*0.68,1.85,0.09),Color("#315363"),false)
+        _box(self,p+Vector3(-s.x*0.19,ground_y,front+0.13),Vector3(s.x*0.27,1.58,0.035),Color("#9BC8D1"),false)
+        _box(self,p+Vector3(s.x*0.19,ground_y,front+0.13),Vector3(s.x*0.27,1.58,0.035),Color("#9BC8D1"),false)
+        var awning_color: Color = [Color("#F2C14E"),Color("#C4554A"),Color("#3E6E73"),Color("#E6D5C3")][rng.randi_range(0,3)]
+        _box(self,p+Vector3(0,ground_y+1.18,front+0.52),Vector3(s.x*0.9,0.18,1.0),awning_color,false)
+        for stripe in range(5):
+            var stripe_x := -s.x*0.38 + float(stripe)*s.x*0.19
+            _box(self,p+Vector3(stripe_x,ground_y+1.18,front+0.55),Vector3(0.09,0.2,1.02),Color("#F4E9D7"),false)
+        var sign := Label3D.new()
+        var shop_names := ["MARKET","GARAGE","CAFE","PIZZA","AUTO"]
+        sign.text = shop_names[rng.randi_range(0,shop_names.size()-1)]
+        sign.font_size = 30
+        sign.pixel_size = 0.012
+        sign.position = p + Vector3(0,ground_y+2.25,front+0.18)
+        sign.modulate = Color("#FFF4D8")
+        sign.outline_size = 5
+        add_child(sign)
+    else:
+        _box(self,p+Vector3(-s.x*0.22,ground_y,front+0.08),Vector3(1.15,2.1,0.1),tint.darkened(0.38),false)
+        _box(self,p+Vector3(s.x*0.25,ground_y+0.15,front+0.08),Vector3(1.05,1.65,0.1),Color("#8FB7C5"),false)
+
+    # Roof equipment and external details break the skyline and silhouette.
+    if variant == 4:
+        for unit in range(2):
+            _box(self,p+Vector3(-s.x*0.22+float(unit)*s.x*0.44,top+0.78,-s.z*0.18),Vector3(1.6,1.1,1.45),Color("#AEB8BA"),false)
+            _box(self,p+Vector3(-s.x*0.22+float(unit)*s.x*0.44,top+1.36,-s.z*0.18),Vector3(1.72,0.08,1.55),Color("#66747A"),false)
+    if variant == 1:
+        var balcony_ring := MeshInstance3D.new()
+        var ring_mesh := TorusMesh.new()
+        ring_mesh.inner_radius = 1.72
+        ring_mesh.outer_radius = 1.9
+        ring_mesh.rings = 8
+        ring_mesh.ring_segments = 18
+        balcony_ring.mesh = ring_mesh
+        balcony_ring.position = p + Vector3(-s.x*0.38,0.2,-s.z*0.34)
+        balcony_ring.material_override = _flat_material(Color("#D7E0E2"))
+        add_child(balcony_ring)
 
 
 func _tree(p: Vector3) -> void:
