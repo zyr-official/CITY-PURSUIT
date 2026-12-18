@@ -1,0 +1,1 @@
+Vehicle models in this folder are from “Rally Cars Low Poly 3D Models” by Kayque Rotondo (https://github.com/kayquer/rally-cars-low-poly-3d-models). Released under CC0 1.0 Universal (public domain). Models may be used, modified, and redistributed, including in commercial projects. Attribution is optional.
