@@ -319,21 +319,29 @@ func _environment() -> void:
     sky.sky_material = sm
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color("#B9C6D6")
-    env.ambient_light_energy = 1.0
-    env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+    env.ambient_light_color = Color("#C5D3E2")
+    env.ambient_light_energy = 0.92
+    # A filmic response gives the pastel city clearer highlights without
+    # pushing the toy-like palette into a dark or photoreal look.
+    env.tonemap_mode = Environment.TONE_MAPPER_ACES
     env.glow_enabled = false
+    env.ssr_enabled = false
     env.fog_enabled = false
-    env.adjustment_enabled = false
+    env.adjustment_enabled = true
+    env.adjustment_brightness = 1.015
+    env.adjustment_contrast = 1.07
+    env.adjustment_saturation = 1.08
     we.environment = env
     world_environment = we
     add_child(we)
     var sun := DirectionalLight3D.new()
     sun_light = sun
     sun.rotation_degrees = Vector3(-50.0,50.0,0.0)
-    sun.light_energy = 1.05
+    sun.light_energy = 1.12
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 85.0
+    sun.directional_shadow_max_distance = 72.0
+    sun.shadow_bias = 0.06
+    sun.shadow_normal_bias = 1.0
     add_child(sun)
     _box(self,Vector3(0,-0.8,0),Vector3(400,0.8,400),Color("#8FBF56"),true)
 
@@ -1348,17 +1356,25 @@ func _toggle_graphics_quality() -> void:
     _apply_graphics_quality()
 
 func _apply_graphics_quality() -> void:
+    var mobile_device := OS.has_feature("mobile")
+    # Mobile LOW is a balanced preset, not a completely unlit scene:
+    # retain one short-range sun shadow and 2x MSAA for readable depth/edges.
     if is_instance_valid(world_environment) and world_environment.environment != null:
-        world_environment.environment.glow_enabled = graphics_high
-        world_environment.environment.ssr_enabled = graphics_high
+        world_environment.environment.glow_enabled = graphics_high and not mobile_device
+        # Screen-space reflections are intentionally disabled for this
+        # compatibility-renderer mobile game; they cost GPU time for little gain.
+        world_environment.environment.ssr_enabled = false
     if is_instance_valid(sun_light):
-        sun_light.shadow_enabled = graphics_high
-        sun_light.directional_shadow_max_distance = 85.0 if graphics_high else 38.0
-    get_viewport().msaa_3d = Viewport.MSAA_2X if graphics_high else Viewport.MSAA_DISABLED
+        sun_light.shadow_enabled = graphics_high or mobile_device
+        sun_light.directional_shadow_max_distance = 82.0 if graphics_high and not mobile_device else (52.0 if mobile_device else 38.0)
+    if mobile_device:
+        get_viewport().msaa_3d = Viewport.MSAA_2X
+    else:
+        get_viewport().msaa_3d = Viewport.MSAA_4X if graphics_high else Viewport.MSAA_DISABLED
     if is_instance_valid(graphics_button):
-        graphics_button.text = "GFX: HIGH" if graphics_high else "GFX: LOW"
+        graphics_button.text = "GFX: HIGH" if graphics_high else ("GFX: BALANCED" if mobile_device else "GFX: LOW")
     if is_instance_valid(quality_menu_button):
-        quality_menu_button.text = "GRAPHICS: HIGH" if graphics_high else "GRAPHICS: LOW"
+        quality_menu_button.text = "GRAPHICS: HIGH" if graphics_high else ("GRAPHICS: BALANCED" if mobile_device else "GRAPHICS: LOW")
 
 func _quality_monitor(delta: float) -> void:
     if not auto_quality:
