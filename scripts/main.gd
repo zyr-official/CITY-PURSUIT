@@ -1018,16 +1018,24 @@ func _mission_setup() -> void:
 func _mission_place_marker() -> void:
     if not is_instance_valid(checkpoint_marker):
         return
-    checkpoint_marker.global_position = mission_points[mission_index] + Vector3(0,1.6,0)
+    var target := mission_points[mission_index]
+    # Display the checkpoint on the nearest periodic copy of the world so it
+    # remains visible and reachable when the player is near a map seam.
+    if is_instance_valid(player):
+        var dx := target.x - player.global_position.x
+        var dz := target.z - player.global_position.z
+        if dx > WORLD_HALF: target.x -= WORLD_SIZE
+        elif dx < -WORLD_HALF: target.x += WORLD_SIZE
+        if dz > WORLD_HALF: target.z -= WORLD_SIZE
+        elif dz < -WORLD_HALF: target.z += WORLD_SIZE
+    checkpoint_marker.global_position = target + Vector3(0,1.6,0)
 
 func _mission_tick() -> void:
     if not is_instance_valid(player) or not is_instance_valid(checkpoint_marker):
         return
     checkpoint_marker.rotate_y(0.85 * get_process_delta_time())
     var target := mission_points[mission_index]
-    var flat_player := Vector2(player.global_position.x, player.global_position.z)
-    var flat_target := Vector2(target.x,target.z)
-    if flat_player.distance_to(flat_target) < 8.0:
+    if _wrapped_distance(player.global_position, target) < 8.0:
         var reward := 250 + mission_index * 100
         cash += reward
         if is_instance_valid(progression): progression._save()
