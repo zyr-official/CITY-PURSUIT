@@ -447,6 +447,19 @@ func _suburban_house(p: Vector3, two_story: bool) -> void:
             _box(self,Vector3(wx,wy,front+0.10),Vector3(1.65,1.4,0.08),Color(0.055,0.16,0.23),false)
             _box(self,Vector3(wx,wy,front+0.15),Vector3(0.07,1.45,0.05),Color(0.9,0.88,0.78),false)
             _box(self,Vector3(wx,wy,front+0.15),Vector3(1.7,0.07,0.05),Color(0.9,0.88,0.78),false)
+    # Matching framed windows on the back and both side walls make the house readable from every driving angle.
+    for floor_i in range(floors):
+        var wy_side := 1.65 + float(floor_i)*3.25
+        for side in [-1.0,1.0]:
+            var side_x := p.x + side*(width*0.5+0.08)
+            var back_z := p.z - depth*0.5 - 0.08
+            _box(self,Vector3(side_x,wy_side,p.z),Vector3(0.12,1.55,2.0),Color(0.94,0.88,0.72),false)
+            _box(self,Vector3(side_x+side*0.07,wy_side,p.z),Vector3(0.08,1.22,1.66),Color(0.055,0.16,0.23),false)
+            _box(self,Vector3(p.x,wy_side,back_z),Vector3(2.0,1.55,0.12),Color(0.94,0.88,0.72),false)
+            _box(self,Vector3(p.x,wy_side,back_z-0.07),Vector3(1.66,1.22,0.08),Color(0.055,0.16,0.23),false)
+    # A shallow porch canopy and steps echo the supplied suburban-house sheet.
+    _box(self,Vector3(p.x,2.55,p.z+depth*0.5+0.72),Vector3(3.2,0.18,1.35),Color(0.96,0.34,0.12) if two_story else Color(0.91,0.52,0.25),false)
+    _box(self,Vector3(p.x,0.16,p.z+depth*0.5+0.72),Vector3(2.2,0.28,1.1),Color(0.72,0.68,0.57),false)
     # Two pitched roof slabs create a clear suburban gable silhouette.
     var roof_mat := Color(0.96,0.22,0.08) if two_story else Color(0.91,0.43,0.18)
     var roof_width := sqrt(pow(width*0.58,2.0)+pow(width*0.26,2.0))
