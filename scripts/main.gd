@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
     if is_instance_valid(player) and is_instance_valid(police):
         var distance := player.global_position.distance_to(police.global_position)
         distance_label.text = "POLICE DISTANCE  %dm" % int(distance)
-        mission_label.text = "SURVIVE  %02d:%02d  |  ESCAPE: %02d/12" % [int(elapsed_time) / 60, int(elapsed_time) % 60, int(escape_time)]
+        mission_label.text = "SURVIVE  %02d:%02d  |  ESCAPE: %02d/12" % [int(elapsed_time / 60.0), int(elapsed_time) % 60, int(escape_time)]
         if distance < 4.5:
             close_time += delta
         else:
@@ -84,16 +84,16 @@ func _build_world() -> void:
     sun.rotation_degrees = Vector3(-48, -30, 0)
     sun.light_energy = 1.1
     add_child(sun)
-    _add_box(self, Vector3(0, -0.65, 0), Vector3(180, 1, 180), Color(0.12, 0.3, 0.15), true)
+    _add_box(self, Vector3(0, -0.65, -500), Vector3(180, 1, 1200), Color(0.12, 0.3, 0.15), true)
 
 func _build_city() -> void:
-    _add_box(self, Vector3(0, -0.05, 0), Vector3(13, 0.12, 180), Color(0.12, 0.13, 0.15), false)
-    _add_box(self, Vector3(0, 0.02, 0), Vector3(0.14, 0.03, 180), Color(0.95, 0.82, 0.25), false)
-    for z in range(-80, 90, 12):
+    _add_box(self, Vector3(0, -0.05, -500), Vector3(13, 0.12, 1200), Color(0.12, 0.13, 0.15), false)
+    _add_box(self, Vector3(0, 0.02, -500), Vector3(0.14, 0.03, 1200), Color(0.95, 0.82, 0.25), false)
+    for z in range(-1090, 90, 12):
         _add_box(self, Vector3(-3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
         _add_box(self, Vector3(3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
     for x in [-22, -15, 15, 22]:
-        for z in range(-72, 80, 24):
+        for z in range(-1080, 80, 40):
             var h := randf_range(7.0, 20.0)
             var w := randf_range(7.0, 11.0)
             var d := randf_range(9.0, 15.0)
@@ -183,7 +183,7 @@ func _build_hud() -> void:
     var panel := ColorRect.new()
     panel.color = Color(0.02, 0.03, 0.05, 0.72)
     panel.position = Vector2(12, 12)
-    panel.size = Vector2(480, 68)
+    panel.size = Vector2(480, 82)
     layer.add_child(panel)
     speed_label = Label.new()
     speed_label.position = Vector2(12, 8)
@@ -194,8 +194,8 @@ func _build_hud() -> void:
     distance_label.add_theme_font_size_override("font_size", 15)
     panel.add_child(distance_label)
     mission_label = Label.new()
-    mission_label.position = Vector2(12, 57)
-    mission_label.add_theme_font_size_override("font_size", 13)
+    mission_label.position = Vector2(12, 59)
+    mission_label.add_theme_font_size_override("font_size", 12)
     panel.add_child(mission_label)
     var pause_button := Button.new()
     pause_button.text = "Ⅱ"
@@ -281,7 +281,10 @@ func _finish_game(escaped: bool) -> void:
     game_state = "won" if escaped else "lost"
     _set_world_running(false)
     overlay_title.text = "YOU ESCAPED!" if escaped else "BUSTED!"
-    overlay_message.text = "You survived the pursuit. Time: %02d:%02d" % [int(elapsed_time) / 60, int(elapsed_time) % 60] if escaped else "The police caught your car. Try steering earlier and keep your distance."
+    if escaped:
+        overlay_message.text = "You survived the pursuit. Time: %02d:%02d" % [int(elapsed_time / 60.0), int(elapsed_time) % 60]
+    else:
+        overlay_message.text = "The police caught your car. Try steering earlier and keep your distance."
     overlay.visible = true
     for child in overlay.get_children():
         if child is VBoxContainer:
