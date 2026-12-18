@@ -172,38 +172,30 @@ func _city() -> void:
                 for side in [-1.0, 1.0]:
                     _box(self, Vector3(cx + offset, 0.025, cz + side * 10.0), Vector3(0.85, 0.035, 3.2), Color(0.78,0.81,0.82), false)
                     _box(self, Vector3(cx + side * 10.0, 0.025, cz + offset), Vector3(3.2, 0.035, 0.85), Color(0.78,0.81,0.82), false)
-    var palette := [Color(0.25,0.29,0.34),Color(0.34,0.31,0.28),Color(0.22,0.27,0.33),Color(0.38,0.36,0.33),Color(0.27,0.32,0.34)]
+    # Bright, toy-like low-poly neighbourhood inspired by the supplied reference.
+    var palette := [
+        Color(0.98,0.34,0.16), Color(1.0,0.58,0.24),
+        Color(0.94,0.76,0.48), Color(0.76,0.84,0.82),
+        Color(0.42,0.72,0.68), Color(0.93,0.48,0.36),
+        Color(0.95,0.82,0.62), Color(0.64,0.73,0.88)
+    ]
     for bx in range(-RADIUS,RADIUS):
         for bz in range(-RADIUS,RADIUS):
             var cx := float(bx)*BLOCK+35
             var cz := float(bz)*BLOCK+35
             for sx in [-1.0,1.0]:
                 for sz in [-1.0,1.0]:
-                    var w := rng.randf_range(15,19)
-                    var dep := rng.randf_range(15,19)
-                    var h := rng.randf_range(14,39)
-                    var pos := Vector3(cx+sx*rng.randf_range(12,15),h/2,cz+sz*rng.randf_range(12,15))
+                    var w := rng.randf_range(14.0,19.0)
+                    var dep := rng.randf_range(14.0,19.0)
+                    var h := rng.randf_range(10.0,25.0)
+                    var pos := Vector3(cx+sx*rng.randf_range(12.0,15.0),h/2.0,cz+sz*rng.randf_range(12.0,15.0))
                     var col: Color = palette[rng.randi_range(0,palette.size()-1)]
-                    _building_box(pos,Vector3(w,h,dep),col)
-                    _box(self,pos+Vector3(0,h/2+0.2,0),Vector3(w+0.4,0.4,dep+0.4),Color(0.12,0.15,0.19),false)
-                    for floor_i in range(1,int(h/4.5)):
-                        for side in [-1.0,1.0]:
-                            var wc := Color(0.5,0.72,0.85) if rng.randf()>0.3 else Color(0.95,0.68,0.3)
-                            _box(self,Vector3(pos.x+side*(w/2+0.025),pos.y-h/2+floor_i*4.5,pos.z),Vector3(0.05,1.3,2.4),wc,false)
-                            _box(self,Vector3(pos.x,pos.y-h/2+floor_i*4.5,pos.z+side*(dep/2+0.025)),Vector3(2.4,1.3,0.05),wc,false)
-                        # Facade bands and window sills add architectural depth.
-                        var band_y := pos.y - h/2 + floor_i * 4.5 - 1.0
-                        var band_mat := Color(0.12,0.15,0.18) if floor_i % 2 == 0 else Color(0.48,0.49,0.47)
-                        _box(self, Vector3(pos.x,band_y,pos.z), Vector3(w+0.18,0.12,dep+0.18), band_mat, false)
-                        for side in [-1.0,1.0]:
-                            _box(self, Vector3(pos.x+side*(w/2+0.12),pos.y-h/2+floor_i*4.5-0.72,pos.z), Vector3(0.22,0.12,2.8), Color(0.22,0.25,0.28), false)
-                            _box(self, Vector3(pos.x,pos.y-h/2+floor_i*4.5-0.72,pos.z+side*(dep/2+0.12)), Vector3(2.8,0.12,0.22), Color(0.22,0.25,0.28), false)
-                    # Rooftop parapet and service unit.
-                    _box(self, pos+Vector3(0,h/2+0.32,0), Vector3(w+0.5,0.48,dep+0.5), Color(0.16,0.18,0.2), false)
-                    _box(self, pos+Vector3(0,h/2+0.78,0), Vector3(w*0.32,0.42,dep*0.28), Color(0.25,0.27,0.29), false)
+                    _stylized_building(pos,Vector3(w,h,dep),col)
+            # Tiny landscaped corners like the reference's bright green verges.
             if (bx+bz)%2==0:
-                _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.13,0.24,0.16),false)
-                _tree(Vector3(cx-3,0,cz-3)); _tree(Vector3(cx+3,0,cz+3))
+                _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.32,0.68,0.24),false)
+                _tree(Vector3(cx-3,0,cz-3))
+                _tree(Vector3(cx+3,0,cz+3))
     for i in range(-RADIUS,RADIUS+1):
         for j in range(-RADIUS,RADIUS+1):
             var x := float(i)*BLOCK
@@ -211,7 +203,6 @@ func _city() -> void:
             _lamp(Vector3(x+11.5,0,z+17))
             _lamp(Vector3(x-11.5,0,z-17))
             _tree(Vector3(x+12,0,z+30))
-
 
 
 func _building_box(p: Vector3, s: Vector3, tint: Color) -> void:
@@ -292,30 +283,84 @@ func _street_details() -> void:
             glow.shadow_enabled = false
             add_child(glow)
 
+func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
+    # Main collision volume and saturated, clean low-poly walls.
+    _box(self,p,s,tint,true)
+    var roof_colors := [Color(0.96,0.91,0.78),Color(0.95,0.38,0.16),Color(0.22,0.29,0.34)]
+    var roof: Color = roof_colors[rng.randi_range(0,roof_colors.size()-1)]
+    _box(self,p+Vector3(0,s.y/2.0+0.12,0),Vector3(s.x+0.65,0.24,s.z+0.65),roof,false)
+    # Thick corner trims and simple dark inset windows.
+    var floors := maxi(1,int(s.y/3.6))
+    var cols := 2 if s.x < 17.0 else 3
+    for floor_i in range(floors):
+        var wy := p.y-s.y/2.0+2.25+float(floor_i)*3.5
+        for col_i in range(cols):
+            var wx := -s.x/2.0+2.5+float(col_i)*(s.x-5.0)/float(maxi(1,cols-1))
+            var ww := 1.15
+            var wh := 1.45
+            var frame := Color(0.97,0.86,0.67)
+            _box(self,p+Vector3(wx,wy, s.z/2.0+0.035),Vector3(ww+0.22,wh+0.2,0.09),frame,false)
+            _box(self,p+Vector3(wx,wy, s.z/2.0+0.09),Vector3(ww,wh,0.06),Color(0.035,0.075,0.12),false)
+            _box(self,p+Vector3(s.x/2.0+0.035,wy,wx),Vector3(0.09,wh+0.2,ww+0.22),frame,false)
+            _box(self,p+Vector3(s.x/2.0+0.09,wy,wx),Vector3(0.06,wh,ww),Color(0.035,0.075,0.12),false)
+    # Ground-floor shopfront, awning and bright roller shutter.
+    var door_mat := Color(0.12,0.17,0.22)
+    _box(self,p+Vector3(0,-s.y/2.0+1.15,s.z/2.0+0.08),Vector3(2.0,2.25,0.12),door_mat,false)
+    _box(self,p+Vector3(0,-s.y/2.0+2.35,s.z/2.0+0.22),Vector3(s.x*0.72,0.22,0.5),Color(0.98,0.88,0.65),false)
+    _box(self,p+Vector3(0.0,-s.y/2.0+0.9,s.z/2.0+0.16),Vector3(1.65,1.25,0.08),Color(0.88,0.22,0.08),false)
+    # Rooftop vents and a small parapet create the toy-city silhouette.
+    _box(self,p+Vector3(0,s.y/2.0+0.34,0),Vector3(s.x+0.85,0.42,s.z+0.85),tint.darkened(0.12),false)
+    for k in range(2):
+        _box(self,p+Vector3(-s.x*0.22+float(k)*s.x*0.42,s.y/2.0+0.62,-s.z*0.18),Vector3(1.1,0.45,0.9),Color(0.72,0.75,0.73),false)
+
 func _tree(p: Vector3) -> void:
-    _box(self,p+Vector3(0,1.2,0),Vector3(0.4,2.4,0.4),Color(0.22,0.13,0.08),false)
-    var crown := MeshInstance3D.new()
-    var m := SphereMesh.new()
-    m.radius=1.7; m.height=3.4
-    crown.mesh=m
-    crown.position=p+Vector3(0,3.3,0)
-    var mat:=StandardMaterial3D.new()
-    mat.albedo_color=Color(0.07,rng.randf_range(0.18,0.3),0.12)
-    crown.material_override=mat
-    add_child(crown)
-    for layer in range(2):
-        var foliage := MeshInstance3D.new()
-        var cone := CylinderMesh.new()
-        cone.top_radius = 0.0
-        cone.bottom_radius = 1.25 - float(layer) * 0.25
-        cone.height = 2.0
-        foliage.mesh = cone
-        foliage.position = p + Vector3(0,2.5 + float(layer)*0.85,0)
-        var leaf_mat := StandardMaterial3D.new()
-        leaf_mat.albedo_color = Color(0.035,0.16 + rng.randf_range(0.0,0.08),0.075)
-        leaf_mat.roughness = 1.0
-        foliage.material_override = leaf_mat
-        add_child(foliage)
+    # Faceted low-poly trees: chunky angular crowns, warm trunks and varied silhouettes.
+    var trunk := MeshInstance3D.new()
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.22
+    trunk_mesh.bottom_radius = 0.34
+    trunk_mesh.height = 2.8
+    trunk_mesh.radial_segments = 5
+    trunk.mesh = trunk_mesh
+    trunk.position = p+Vector3(0,1.4,0)
+    var bark := StandardMaterial3D.new()
+    bark.albedo_color = Color(0.43,0.23,0.10)
+    bark.roughness = 1.0
+    trunk.material_override = bark
+    add_child(trunk)
+    var pine := rng.randf() > 0.55
+    if pine:
+        for layer in range(3):
+            var cone_node := MeshInstance3D.new()
+            var cone := CylinderMesh.new()
+            cone.top_radius = 0.0
+            cone.bottom_radius = 1.45-float(layer)*0.27
+            cone.height = 2.5
+            cone.radial_segments = 5
+            cone_node.mesh = cone
+            cone_node.position = p+Vector3(0,2.7+float(layer)*0.95,0)
+            var green := StandardMaterial3D.new()
+            green.albedo_color = [Color(0.20,0.42,0.12),Color(0.29,0.52,0.16),Color(0.15,0.34,0.12)][layer]
+            green.roughness = 1.0
+            cone_node.material_override = green
+            add_child(cone_node)
+    else:
+        var crown_colors := [Color(0.32,0.62,0.16),Color(0.42,0.70,0.19),Color(0.22,0.49,0.14)]
+        for i in range(4):
+            var crown := MeshInstance3D.new()
+            var blob := SphereMesh.new()
+            blob.radial_segments = 5
+            blob.rings = 3
+            blob.radius = rng.randf_range(1.0,1.45)
+            blob.height = blob.radius*1.65
+            crown.mesh = blob
+            crown.position = p+Vector3(rng.randf_range(-0.75,0.75),3.25+rng.randf_range(-0.25,0.8),rng.randf_range(-0.75,0.75))
+            crown.scale = Vector3(1.0,0.9,1.0)
+            var leaves := StandardMaterial3D.new()
+            leaves.albedo_color = crown_colors[i%3]
+            leaves.roughness = 1.0
+            crown.material_override = leaves
+            add_child(crown)
 
 func _lamp(p: Vector3) -> void:
     _box(self,p+Vector3(0,3,0),Vector3(0.16,6,0.16),Color(0.07,0.09,0.12),false)
