@@ -231,7 +231,7 @@ func _input_setup() -> void:
     _key("brake", KEY_S); _key("brake", KEY_DOWN)
     _key("steer_left", KEY_A); _key("steer_left", KEY_LEFT)
     _key("steer_right", KEY_D); _key("steer_right", KEY_RIGHT)
-    _key("nitro", KEY_SHIFT); _key("handbrake", KEY_SPACE)
+    _key("nitro", KEY_SHIFT); _key("handbrake", KEY_SPACE); _key("jump", KEY_E)
 
 func _key(action: String, key: Key) -> void:
     if not InputMap.has_action(action): InputMap.add_action(action)
@@ -1289,6 +1289,7 @@ func _hud() -> void:
     _touch(layer,"▼",Vector2(-96,-30),"brake",true)
     _touch(layer,"N₂O",Vector2(-96,-174),"nitro",true)
     _touch(layer,"DRIFT",Vector2(196,-96),"handbrake",false)
+    _touch(layer,"JUMP",Vector2(196,-174),"jump",false)
 
 func _label(parent: Control,p: Vector2,size: int,value: String) -> Label:
     var l:=Label.new()
