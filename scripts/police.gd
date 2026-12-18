@@ -28,17 +28,6 @@ func _ready() -> void:
             var dz := absf(wz - roundf(wz / 70.0) * 70.0)
             if dx > 10.0 and dz > 10.0:
                 nav.set_point_solid(Vector2i(x, z), true)
-    # The city is a torus: opposite edge road nodes are physically adjacent.
-    # Connect only cells that are road nodes on both sides of each seam.
-    for i in range(113):
-        var edge_a := Vector2i(0, i)
-        var edge_b := Vector2i(112, i)
-        if not nav.is_point_solid(edge_a) and not nav.is_point_solid(edge_b):
-            nav.connect_points(edge_a, edge_b, true)
-        var edge_c := Vector2i(i, 0)
-        var edge_d := Vector2i(i, 112)
-        if not nav.is_point_solid(edge_c) and not nav.is_point_solid(edge_d):
-            nav.connect_points(edge_c, edge_d, true)
     nav_ready = true
     red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
     blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
@@ -63,7 +52,7 @@ func _physics_process(delta: float) -> void:
         if Vector2(global_position.x, global_position.z).distance_to(p) < 6.0:
             path_index += 1
     else:
-        destination = target.global_position
+        destination = chase_target
     var to_goal := destination - global_position
     to_goal.y = 0.0
     if to_goal.length() < 0.2:
@@ -101,7 +90,15 @@ func _refresh_path() -> void:
     if not nav_ready:
         return
     var start := _nearest_road_id(global_position)
-    var finish := _nearest_road_id(_nearest_target_image(target.global_position, global_position))
+    var target_image := _nearest_target_image(target.global_position, global_position)
+    # AStarGrid2D is bounded to the canonical map. If the shortest route
+    # crosses a world seam, drive directly to the nearest periodic image;
+    # the car itself wraps at the boundary and resumes normal road routing.
+    if absf(target_image.x) > WORLD_HALF or absf(target_image.z) > WORLD_HALF:
+        path_points.clear()
+        path_index = 0
+        return
+    var finish := _nearest_road_id(target_image)
     var ids := nav.get_id_path(start, finish)
     path_points.clear()
     path_index = 0
