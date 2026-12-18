@@ -193,6 +193,8 @@ func _apply_vehicle() -> void:
         visual.name = "VehicleVisual"
         visual.rotation.y = PI
         player.add_child(visual)
+    if player.has_method("_refresh_vehicle_visual"):
+        player.call("_refresh_vehicle_visual")
     player.set_meta("selected_vehicle", selected)
     _save()
 
