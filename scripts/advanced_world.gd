@@ -104,8 +104,22 @@ func _parking_lot(world: Node3D, origin: Vector3) -> void:
 
 func _service_plaza(world: Node3D, origin: Vector3) -> void:
     _box(world, origin + Vector3(0,0.08,0), Vector3(28,0.18,22), Color(0.34,0.36,0.34), true)
+    # Branded service canopy, illuminated sign and three repair/refuel bays.
+    _box(world, origin + Vector3(0,4.0,3.8), Vector3(30,0.35,12), Color(0.13,0.17,0.2), true)
+    _box(world, origin + Vector3(0,4.25,3.8), Vector3(25,0.18,7.5), Color(0.92,0.16,0.045), false)
+    var sign := Label3D.new()
+    sign.text = "PIT STOP  •  REPAIR"
+    sign.font_size = 48
+    sign.pixel_size = 0.012
+    sign.position = origin + Vector3(0,5.0,7.8)
+    sign.modulate = Color(1.0,0.9,0.55)
+    sign.outline_size = 8
+    world.add_child(sign)
+    for x in [-12.0,0.0,12.0]:
+        _box(world, origin + Vector3(x,2.0,8.0), Vector3(0.35,4.0,0.35), Color(0.18,0.2,0.22), true)
     for i in range(3):
         var x := -8.0 + float(i)*8.0
         _box(world, origin + Vector3(x,1.0,-2.0), Vector3(2.2,1.8,1.7), Color(0.88,0.83,0.68), true)
         _box(world, origin + Vector3(x,1.95,-2.0), Vector3(2.4,0.16,1.9), Color(0.9,0.18,0.06), false)
         _box(world, origin + Vector3(x,1.0,-1.1), Vector3(1.1,0.75,0.08), Color(0.05,0.14,0.18), false)
+        _box(world, origin + Vector3(x+1.25,0.9,-1.2), Vector3(0.12,1.1,0.12), Color(0.08,0.09,0.1), false)
