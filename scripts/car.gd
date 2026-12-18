@@ -56,7 +56,10 @@ func _physics_process(delta: float) -> void:
     if handbrake:
         turn_power *= 1.55
         current_speed = move_toward(current_speed, current_speed * 0.82, 5.0 * delta)
-    rotation.y -= steer * turn_power * delta
+    # Steering reverses naturally while reversing, avoiding counter-intuitive
+    # rearward turns at low speed.
+    var steering_direction := -1.0 if current_speed < -0.5 else 1.0
+    rotation.y -= steer * turn_power * delta * steering_direction
     steering_visual = lerpf(steering_visual, steer, delta * 8.0)
     visual_roll = lerpf(visual_roll, -steer * clampf(absf(current_speed) / 22.0,0.0,1.0) * 0.075, delta * 4.5)
     visual_pitch = lerpf(visual_pitch, -throttle * 0.018 + braking * 0.025, delta * 3.5)
@@ -70,8 +73,8 @@ func _physics_process(delta: float) -> void:
     var right := global_transform.basis.x
     var forward_speed := velocity.dot(forward)
     var lateral_speed := velocity.dot(right)
-    var desired_lateral := steer * absf(current_speed) * (0.10 if not handbrake else 0.34)
-    lateral_speed = move_toward(lateral_speed, desired_lateral, (GRIP if not handbrake else 1.5) * delta * maxf(current_speed, 4.0))
+    var desired_lateral := steer * absf(current_speed) * (0.075 if not handbrake else 0.42)
+    lateral_speed = move_toward(lateral_speed, desired_lateral, (GRIP if not handbrake else 1.15) * delta * maxf(absf(current_speed), 4.0))
     velocity = forward * current_speed + right * lateral_speed
     velocity.y = -0.5
     move_and_slide()
