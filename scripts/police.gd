@@ -1,21 +1,77 @@
 extends CharacterBody3D
 
 var target: Node3D
-var base_chase_speed := 20.0
-var steering_response := 2.2
+var chase_speed := 29.0
+var steering_rate := 3.4
+var path_timer := 0.0
+var path_points: Array[Vector2] = []
+var path_index := 0
+var nav := AStarGrid2D.new()
+var nav_ready := false
+
+func _ready() -> void:
+    nav.region = Rect2i(0, 0, 113, 113)
+    nav.cell_size = Vector2(5, 5)
+    nav.offset = Vector2(-280, -280)
+    nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+    nav.update()
+    for x in range(113):
+        for z in range(113):
+            var wx := float(x) * 5.0 - 280.0
+            var wz := float(z) * 5.0 - 280.0
+            var dx := absf(wx - roundf(wx / 70.0) * 70.0)
+            var dz := absf(wz - roundf(wz / 70.0) * 70.0)
+            if dx > 10.0 and dz > 10.0:
+                nav.set_point_solid(Vector2i(x, z), true)
+    nav_ready = true
 
 func _physics_process(delta: float) -> void:
     if not is_instance_valid(target):
         return
-    var direction := target.global_position - global_position
-    direction.y = 0.0
-    var distance := direction.length()
-    if distance < 0.1:
+    path_timer -= delta
+    if path_timer <= 0.0:
+        _refresh_path()
+        path_timer = 0.7
+    var destination := target.global_position
+    if path_index < path_points.size():
+        var p := path_points[path_index]
+        destination = Vector3(p.x, global_position.y, p.y)
+        if Vector2(global_position.x, global_position.z).distance_to(p) < 6.0:
+            path_index += 1
+    else:
+        destination = target.global_position
+    var to_goal := destination - global_position
+    to_goal.y = 0.0
+    if to_goal.length() < 0.2:
         return
-    var desired_angle := atan2(-direction.x, -direction.z)
-    rotation.y = lerp_angle(rotation.y, desired_angle, clampf(delta * steering_response, 0.0, 1.0))
-    var catch_up := clampf(distance * 0.12, 0.0, 8.0)
-    var speed := base_chase_speed + catch_up
+    var desired := atan2(-to_goal.x, -to_goal.z)
+    rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
+    var gap := global_position.distance_to(target.global_position)
+    var speed := clampf(chase_speed + gap * 0.035, 27.0, 38.0)
     velocity = -global_transform.basis.z * speed
-    velocity.y = 0.0
+    velocity.y = -0.5
     move_and_slide()
+
+func _refresh_path() -> void:
+    if not nav_ready:
+        return
+    var start := _nearest_road_id(global_position)
+    var finish := _nearest_road_id(target.global_position)
+    var ids := nav.get_id_path(start, finish)
+    path_points.clear()
+    path_index = 0
+    for id in ids:
+        path_points.append(Vector2(float(id.x) * 5.0 - 280.0, float(id.y) * 5.0 - 280.0))
+
+func _nearest_road_id(pos: Vector3) -> Vector2i:
+    var x := clampi(roundi((pos.x + 280.0) / 5.0), 0, 112)
+    var z := clampi(roundi((pos.z + 280.0) / 5.0), 0, 112)
+    var wx := float(x) * 5.0 - 280.0
+    var wz := float(z) * 5.0 - 280.0
+    var dx := absf(wx - roundf(wx / 70.0) * 70.0)
+    var dz := absf(wz - roundf(wz / 70.0) * 70.0)
+    if dx > 8.0:
+        x = clampi(roundi((roundf(wx / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
+    if dz > 8.0:
+        z = clampi(roundi((roundf(wz / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
+    return Vector2i(x, z)
