@@ -50,7 +50,16 @@ jobs:
           sed -i 's|keystore/debug_password="android"|keystore/debug_password="android"|' export_presets.cfg
 
       - name: Validate Godot project
-        run: godot --headless --editor --path . --quit
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee import.log
+          if grep -E 'SCRIPT ERROR|ERROR:' import.log; then exit 1; fi
+
+      - name: Runtime smoke test
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          if grep -E 'SCRIPT ERROR|ERROR:' smoke.log; then exit 1; fi
 
       - name: Export Android APK
         run: |
