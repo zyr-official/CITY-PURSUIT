@@ -103,6 +103,7 @@ func _ready() -> void:
     progression.setup(self, player, get_node("HUD"))
     var pickups := Node3D.new()
     pickups.name = "WorldPickups"
+    pickups.add_to_group("world_pickups")
     pickups.set_script(load("res://scripts/pickups.gd"))
     add_child(pickups)
     pickups.call("setup", self, player)
@@ -1454,6 +1455,8 @@ func _pause_world(paused: bool) -> void:
         police_helicopter.set_process(not paused)
     for n in get_tree().get_nodes_in_group("traffic"):
         n.set_physics_process(not paused)
+    for n in get_tree().get_nodes_in_group("world_pickups"):
+        n.set_process(not paused)
 
 func _day_night(delta: float) -> void:
     if is_instance_valid(sun_light):
