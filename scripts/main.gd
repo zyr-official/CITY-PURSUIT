@@ -43,6 +43,11 @@ var static_world_body: StaticBody3D
 var _box_mesh_cache: Dictionary = {}
 var _box_material_cache: Dictionary = {}
 var _box_shape_cache: Dictionary = {}
+var _flat_material_cache: Dictionary = {}
+var _tree_sphere_mesh: SphereMesh
+var _tree_trunk_mesh: CylinderMesh
+var _tree_branch_mesh: CylinderMesh
+var _tree_fir_meshes: Array[Mesh] = []
 var day_clock := 0.0
 var escape_timer := 0.0
 var wanted_heat := 0.0
@@ -548,13 +553,32 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
 
 
 func _tree(p: Vector3) -> void:
+    if _tree_trunk_mesh == null:
+        _tree_trunk_mesh = CylinderMesh.new()
+        _tree_trunk_mesh.top_radius = 0.16
+        _tree_trunk_mesh.bottom_radius = 0.24
+        _tree_trunk_mesh.height = 1.45
+        _tree_trunk_mesh.radial_segments = 6
+    if _tree_sphere_mesh == null:
+        _tree_sphere_mesh = SphereMesh.new()
+        _tree_sphere_mesh.radial_segments = 7
+        _tree_sphere_mesh.rings = 4
+    if _tree_branch_mesh == null:
+        _tree_branch_mesh = CylinderMesh.new()
+        _tree_branch_mesh.top_radius = 0.07
+        _tree_branch_mesh.bottom_radius = 0.12
+        _tree_branch_mesh.height = 2.0
+        _tree_branch_mesh.radial_segments = 5
+    if _tree_fir_meshes.is_empty():
+        for layer in range(3):
+            var fir := CylinderMesh.new()
+            fir.top_radius = 0.0
+            fir.bottom_radius = 1.25 - float(layer) * 0.2
+            fir.height = 2.15
+            fir.radial_segments = 7
+            _tree_fir_meshes.append(fir)
     var trunk := MeshInstance3D.new()
-    var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.16
-    trunk_mesh.bottom_radius = 0.24
-    trunk_mesh.height = 1.45
-    trunk_mesh.radial_segments = 6
-    trunk.mesh = trunk_mesh
+    trunk.mesh = _tree_trunk_mesh
     trunk.position = p + Vector3(0,0.72,0)
     trunk.material_override = _flat_material(Color("#8B6242"))
     add_child(trunk)
@@ -564,12 +588,7 @@ func _tree(p: Vector3) -> void:
         # Compact fir trees with layered, offset crowns.
         for layer in range(3):
             var crown := MeshInstance3D.new()
-            var cone := CylinderMesh.new()
-            cone.top_radius = 0.0
-            cone.bottom_radius = 1.25 - float(layer) * 0.2
-            cone.height = 2.15
-            cone.radial_segments = 7
-            crown.mesh = cone
+            crown.mesh = _tree_fir_meshes[layer]
             crown.position = p + Vector3(0,1.9 + float(layer)*1.0,0)
             crown.material_override = _flat_material(Color("#6FA84A") if layer % 2 == 0 else Color("#8FBF56"))
             add_child(crown)
@@ -579,19 +598,13 @@ func _tree(p: Vector3) -> void:
         for i in range(4):
             var angle := TAU * float(i) / 4.0
             var crown := MeshInstance3D.new()
-            var sphere := SphereMesh.new()
-            sphere.radial_segments = 7
-            sphere.rings = 4
-            crown.mesh = sphere
+            crown.mesh = _tree_sphere_mesh
             crown.position = p + Vector3(cos(angle)*0.62,3.35 + (0.18 if i%2==0 else 0.0),sin(angle)*0.62)
             crown.scale = Vector3(0.9,0.88,0.9)
             crown.material_override = _flat_material(greens[i%greens.size()])
             add_child(crown)
         var center_crown := MeshInstance3D.new()
-        var center_mesh := SphereMesh.new()
-        center_mesh.radial_segments = 7
-        center_mesh.rings = 4
-        center_crown.mesh = center_mesh
+        center_crown.mesh = _tree_sphere_mesh
         center_crown.position = p + Vector3(0,3.8,0)
         center_crown.scale = Vector3(0.95,0.9,0.95)
         center_crown.material_override = _flat_material(Color("#6FA84A"))
@@ -601,12 +614,7 @@ func _tree(p: Vector3) -> void:
         var branch_mat := _flat_material(Color("#8B6242"))
         for i in range(3):
             var branch := MeshInstance3D.new()
-            var branch_mesh := CylinderMesh.new()
-            branch_mesh.top_radius = 0.07
-            branch_mesh.bottom_radius = 0.12
-            branch_mesh.height = 2.0
-            branch_mesh.radial_segments = 5
-            branch.mesh = branch_mesh
+            branch.mesh = _tree_branch_mesh
             var angle := TAU * float(i) / 3.0
             branch.position = p + Vector3(cos(angle)*0.55,2.25,sin(angle)*0.55)
             branch.rotation.z = cos(angle)*deg_to_rad(28.0)
@@ -615,10 +623,7 @@ func _tree(p: Vector3) -> void:
             add_child(branch)
         for i in range(3):
             var crown := MeshInstance3D.new()
-            var sphere := SphereMesh.new()
-            sphere.radial_segments = 7
-            sphere.rings = 4
-            crown.mesh = sphere
+            crown.mesh = _tree_sphere_mesh
             var angle := TAU * float(i) / 3.0
             crown.position = p + Vector3(cos(angle)*1.05,3.35,sin(angle)*1.05)
             crown.scale = Vector3(0.9,0.72,0.9)
@@ -986,10 +991,15 @@ func _add_player_headlights(vehicle: Node3D) -> void:
         vehicle.add_child(lamp)
 
 func _flat_material(color: Color) -> StandardMaterial3D:
+    var key := color.to_rgba32()
+    var cached := _flat_material_cache.get(key) as StandardMaterial3D
+    if cached != null:
+        return cached
     var mat := StandardMaterial3D.new()
-    mat.albedo_color=color
-    mat.roughness=1.0
-    mat.metallic=0.0
+    mat.albedo_color = color
+    mat.roughness = 1.0
+    mat.metallic = 0.0
+    _flat_material_cache[key] = mat
     return mat
 
 func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D:
