@@ -24,11 +24,7 @@ const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
 
 func _ready() -> void:
-    vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
-    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
-        var wheel := find_child(wheel_name, true, false) as Node3D
-        if wheel != null:
-            wheel_nodes.append(wheel)
+    _refresh_vehicle_visual()
     smoke_particles = CPUParticles3D.new()
     smoke_particles.name = "DamageSmoke"
     smoke_particles.position = Vector3(0.0, 1.05, 1.35)
@@ -52,6 +48,15 @@ func _ready() -> void:
     smoke_mesh.rings = 3
     smoke_particles.draw_pass_1 = smoke_mesh
     add_child(smoke_particles)
+
+func _refresh_vehicle_visual() -> void:
+    vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
+    wheel_nodes.clear()
+    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+        var wheel := find_child(wheel_name, true, false) as Node3D
+        if wheel != null:
+            wheel_nodes.append(wheel)
+
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
