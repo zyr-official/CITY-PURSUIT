@@ -11,8 +11,6 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.4.1
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -23,24 +21,35 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Install Godot export templates
+      - name: Install Godot 4.4.1 and export templates
         run: |
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip -O godot.zip
+          unzip -q godot.zip
+          sudo install -m 0755 Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
           wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O templates.tpz
-          unzip -q templates.tpz
-          cp -a templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          unzip -q templates.tpz -d templates_unpacked
+          cp -a templates_unpacked/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          godot --version
 
-      - name: Configure Android debug keystore
+      - name: Configure Android export
         run: |
-          mkdir -p "$HOME/.android"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
+          keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.tres"
+          sed -i "s|keystore/debug=\"\"|keystore/debug=\"$HOME/.android/debug.keystore\"|" export_presets.cfg
+          sed -i 's|keystore/debug_user="androiddebugkey"|keystore/debug_user="androiddebugkey"|' export_presets.cfg
+          sed -i 's|keystore/debug_password="android"|keystore/debug_password="android"|' export_presets.cfg
 
-      - name: Import and validate project
+      - name: Validate Godot project
         run: godot --headless --editor --path . --quit
 
       - name: Export Android APK
@@ -48,6 +57,7 @@ jobs:
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/CITY-PURSUIT.apk
           test -s build/CITY-PURSUIT.apk
+          ls -lh build/CITY-PURSUIT.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -55,4 +65,4 @@ jobs:
           name: CITY-PURSUIT-APK
           path: build/CITY-PURSUIT.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
