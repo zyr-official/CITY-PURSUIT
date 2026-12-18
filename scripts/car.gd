@@ -5,6 +5,8 @@ var health := 100.0
 var nitro := 100.0
 var hit_cooldown := 0.0
 var steering_visual := 0.0
+var max_speed_bonus := 0.0
+var acceleration_bonus := 0.0
 var wheel_nodes: Array[Node3D] = []
 
 const MAX_SPEED := 39.0
@@ -30,11 +32,11 @@ func _physics_process(delta: float) -> void:
 
     if boost:
         nitro = maxf(0.0, nitro - 28.0 * delta)
-        current_speed = move_toward(current_speed, BOOST_SPEED, ACCEL * 1.45 * delta)
+        current_speed = move_toward(current_speed, BOOST_SPEED + max_speed_bonus, (ACCEL + acceleration_bonus) * 1.45 * delta)
     else:
         nitro = minf(100.0, nitro + 7.5 * delta)
         if throttle > 0.0:
-            current_speed = move_toward(current_speed, MAX_SPEED, ACCEL * throttle * delta)
+            current_speed = move_toward(current_speed, MAX_SPEED + max_speed_bonus, (ACCEL + acceleration_bonus) * throttle * delta)
         elif braking > 0.0:
             if current_speed > 1.0:
                 current_speed = move_toward(current_speed, 0.0, BRAKE * braking * delta)
