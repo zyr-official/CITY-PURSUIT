@@ -1022,11 +1022,12 @@ func _hud() -> void:
     var rp:=ColorRect.new()
     rp.color=Color(0.015,0.025,0.045,0.78)
     rp.anchor_left=1; rp.anchor_right=1
-    rp.position=Vector2(-170,14); rp.size=Vector2(156,92)
+    rp.position=Vector2(-170,14); rp.size=Vector2(156,112)
     layer.add_child(rp)
-    health_label=_label(rp,Vector2(10,8),14,"CAR 100%")
-    nitro_label=_label(rp,Vector2(10,37),14,"NITRO 100%")
-    cash_label=_label(rp,Vector2(10,57),14,"$ 0")
+    health_label=_label(rp,Vector2(10,7),14,"CAR 100%")
+    nitro_label=_label(rp,Vector2(10,32),14,"NITRO 100%")
+    fuel_label=_label(rp,Vector2(10,56),14,"FUEL 100%")
+    cash_label=_label(rp,Vector2(10,81),14,"$ 0")
     service_label = Label.new()
     service_label.position = Vector2(220, 205)
     service_label.text = ""
