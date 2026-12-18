@@ -11,6 +11,11 @@ var max_speed_bonus := 0.0
 var acceleration_bonus := 0.0
 var wheel_nodes: Array[Node3D] = []
 var wheel_base_yaws: Array[float] = []
+var wheel_base_positions: Array[Vector3] = []
+var wheel_base_rotations: Array[Vector3] = []
+var wheel_suspension_offsets: Array[float] = []
+var suspension_query_timer := 0.0
+var suspension_clock := 0.0
 var vehicle_visual: Node3D
 var visual_roll := 0.0
 var visual_pitch := 0.0
@@ -123,11 +128,17 @@ func _refresh_vehicle_visual() -> void:
     vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
     wheel_nodes.clear()
     wheel_base_yaws.clear()
+    wheel_base_positions.clear()
+    wheel_base_rotations.clear()
+    wheel_suspension_offsets.clear()
     for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
         var wheel := find_child(wheel_name, true, false) as Node3D
         if wheel != null:
             wheel_nodes.append(wheel)
             wheel_base_yaws.append(wheel.rotation.y)
+            wheel_base_positions.append(wheel.position)
+            wheel_base_rotations.append(wheel.rotation)
+            wheel_suspension_offsets.append(0.0)
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
@@ -198,6 +209,8 @@ func _physics_process(delta: float) -> void:
     if is_instance_valid(vehicle_visual):
         vehicle_visual.rotation.z = visual_roll
         vehicle_visual.rotation.x = visual_pitch
+    suspension_clock += delta
+    suspension_query_timer -= delta
     for i in range(wheel_nodes.size()):
         var wheel := wheel_nodes[i]
         if not is_instance_valid(wheel):
@@ -205,6 +218,12 @@ func _physics_process(delta: float) -> void:
         wheel.rotate_x(-current_speed * delta / 0.37)
         if i < 2 and i < wheel_base_yaws.size():
             wheel.rotation.y = wheel_base_yaws[i] + steering_visual * 0.42
+        if i < wheel_base_positions.size():
+            var condition := clampf(float(wheel_health[i]) / 100.0, 0.0, 1.0)
+            var damaged_wobble := (1.0 - condition) * 0.12 * sin(suspension_clock * 18.0 + float(i))
+            if i < wheel_base_rotations.size():
+                wheel.rotation.z = wheel_base_rotations[i].z + damaged_wobble
+            wheel.position.y = wheel_base_positions[i].y + wheel_suspension_offsets[i]
 
     velocity.x = forward.x * current_speed + right.x * lateral_speed
     velocity.z = forward.z * current_speed + right.z * lateral_speed
@@ -225,6 +244,7 @@ func _physics_process(delta: float) -> void:
     else:
         air_time += delta
     _wrap_world_position()
+    _update_independent_suspension(delta)
 
     var hit_wall := false
     var impact_speed := 0.0
@@ -250,13 +270,42 @@ func _physics_process(delta: float) -> void:
         var damage := clampf((impact - 4.0) * 0.58 / float(spec["mass"]), 5.0, 28.0)
         health = maxf(0.0, health - damage)
         engine_health = maxf(0.0, engine_health - damage * 0.35)
-        var damaged_wheel := randi_range(0, 3)
+        var local_impact := to_local(impact_point)
+        var front_impact := local_impact.z < 0.0
+        var left_impact := local_impact.x < 0.0
+        var damaged_wheel := 0 if front_impact and left_impact else 1 if front_impact else 2 if left_impact else 3
         wheel_health[damaged_wheel] = maxf(0.0, float(wheel_health[damaged_wheel]) - damage * 2.4)
         _detach_impact_panel()
         _spawn_impact_sparks(impact_point, impact_normal)
         hit_cooldown = 0.72
         damage_level = mini(4, damage_level + 1)
         _update_damage_visual()
+
+
+func _update_independent_suspension(delta: float) -> void:
+    if wheel_nodes.is_empty() or not is_inside_tree():
+        return
+    var query_now := suspension_query_timer <= 0.0
+    if query_now:
+        suspension_query_timer = 0.035 if OS.has_feature("mobile") else 0.02
+    var space := get_world_3d().direct_space_state
+    for i in range(mini(wheel_nodes.size(), wheel_base_positions.size())):
+        var wheel := wheel_nodes[i]
+        if not is_instance_valid(wheel):
+            continue
+        var target_offset := 0.0
+        if query_now and is_on_floor():
+            var ray_start := wheel.global_position + Vector3.UP * 0.32
+            var ray_end := ray_start - Vector3.UP * 0.88
+            var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end)
+            query.exclude = [get_rid()]
+            query.collide_with_areas = false
+            var hit := space.intersect_ray(query)
+            if not hit.is_empty():
+                var desired_center_y: float = hit.position.y + 0.37
+                target_offset = clampf(desired_center_y - wheel.global_position.y, -0.24, 0.20)
+        wheel_suspension_offsets[i] = move_toward(wheel_suspension_offsets[i], target_offset, delta * (5.5 if target_offset < wheel_suspension_offsets[i] else 3.8))
+        wheel.position.y = wheel_base_positions[i].y + wheel_suspension_offsets[i]
 
 func _update_damage_visual() -> void:
     if is_instance_valid(vehicle_visual):
