@@ -6,6 +6,8 @@ var speed_label: Label
 var distance_label: Label
 var mission_label: Label
 var status_label: Label
+var nitro_label: Label
+var health_label: Label
 var overlay: ColorRect
 var overlay_title: Label
 var overlay_message: Label
@@ -44,6 +46,11 @@ func _process(delta: float) -> void:
     elapsed_time += delta
     if is_instance_valid(player) and speed_label:
         speed_label.text = "SPEED  %03d km/h" % int(player.current_speed * 3.2)
+        nitro_label.text = "NITRO  %d%%" % int(player.nitro)
+        health_label.text = "CAR CONDITION  %d%%" % int(player.health)
+        if player.health <= 0.0:
+            _finish_game(false)
+            return
     if is_instance_valid(player) and is_instance_valid(police):
         var distance: float = player.global_position.distance_to(police.global_position)
         distance_label.text = "POLICE DISTANCE  %dm" % int(distance)
@@ -70,6 +77,7 @@ func _setup_input() -> void:
     _add_key("steer_left", KEY_LEFT)
     _add_key("steer_right", KEY_D)
     _add_key("steer_right", KEY_RIGHT)
+    _add_key("nitro", KEY_SHIFT)
 
 func _add_key(action: String, key: Key) -> void:
     if not InputMap.has_action(action):
@@ -246,7 +254,7 @@ func _build_hud() -> void:
     var panel := ColorRect.new()
     panel.color = Color(0.02, 0.03, 0.05, 0.72)
     panel.position = Vector2(12, 12)
-    panel.size = Vector2(480, 82)
+    panel.size = Vector2(480, 126)
     layer.add_child(panel)
     speed_label = Label.new()
     speed_label.position = Vector2(12, 8)
@@ -260,6 +268,14 @@ func _build_hud() -> void:
     mission_label.position = Vector2(12, 59)
     mission_label.add_theme_font_size_override("font_size", 12)
     panel.add_child(mission_label)
+    nitro_label = Label.new()
+    nitro_label.position = Vector2(12, 80)
+    nitro_label.add_theme_font_size_override("font_size", 12)
+    panel.add_child(nitro_label)
+    health_label = Label.new()
+    health_label.position = Vector2(190, 80)
+    health_label.add_theme_font_size_override("font_size", 12)
+    panel.add_child(health_label)
     var pause_button := Button.new()
     pause_button.text = "Ⅱ"
     pause_button.position = Vector2(850, 14)
@@ -271,6 +287,7 @@ func _build_hud() -> void:
     _touch_button(layer, "▶", Vector2(112, -105), "steer_right", false)
     _touch_button(layer, "▲", Vector2(-105, -105), "accelerate", true)
     _touch_button(layer, "▼", Vector2(-105, -35), "brake", true)
+    _touch_button(layer, "N₂O", Vector2(-105, -175), "nitro", true)
 
 func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
     var button := Button.new()
