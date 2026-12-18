@@ -8,6 +8,8 @@ var obstacle_check_timer := 0.0
 var obstacle_speed_factor := 1.0
 var intersection_cooldown := 0.0
 var traffic_rng := RandomNumberGenerator.new()
+const WORLD_HALF := 200.0
+const WORLD_SIZE := 400.0
 
 func _ready() -> void:
     traffic_rng.randomize()
@@ -45,17 +47,17 @@ func _physics_process(delta: float) -> void:
         wheel.rotate_x(-moving_speed * delta / 0.37)
     var p := global_position
     var wrapped := false
-    if p.x >= 280.0:
-        p.x -= 560.0
+    if p.x >= WORLD_HALF:
+        p.x -= WORLD_SIZE
         wrapped = true
-    elif p.x < -280.0:
-        p.x += 560.0
+    elif p.x < -WORLD_HALF:
+        p.x += WORLD_SIZE
         wrapped = true
-    if p.z >= 280.0:
-        p.z -= 560.0
+    if p.z >= WORLD_HALF:
+        p.z -= WORLD_SIZE
         wrapped = true
-    elif p.z < -280.0:
-        p.z += 560.0
+    elif p.z < -WORLD_HALF:
+        p.z += WORLD_SIZE
         wrapped = true
     if wrapped:
         global_position = p
@@ -67,8 +69,8 @@ func _face_direction() -> void:
 func _consider_intersection_turn() -> void:
     if intersection_cooldown > 0.0:
         return
-    var grid_x := roundf(global_position.x / 70.0) * 70.0
-    var grid_z := roundf(global_position.z / 70.0) * 70.0
+    var grid_x := roundf(global_position.x / 40.0) * 40.0
+    var grid_z := roundf(global_position.z / 40.0) * 40.0
     var at_crossing := false
     if absf(travel_direction.x) > 0.5:
         at_crossing = absf(global_position.x - grid_x) < 2.4 and absf(global_position.z - grid_z) < 8.5
