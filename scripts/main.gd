@@ -373,8 +373,7 @@ func _street_details() -> void:
             cover.material_override = manhole_material
             add_child(cover)
             for side in [-1.0,1.0]:
-                var grate := _box(self,Vector3(cx+side*10.1,0.06,cz-17.0),Vector3(0.42,0.045,1.45),Color(0.12,0.14,0.15),false)
-                grate.find_child("MeshInstance3D",true,false).material_override = manhole_material
+                _box(self,Vector3(cx+side*10.1,0.06,cz-17.0),Vector3(0.42,0.045,1.45),Color(0.12,0.14,0.15),false)
 
     # Raised curb lips and tactile paving at selected sidewalk corners.
     for ix in range(-RADIUS,RADIUS+1):
