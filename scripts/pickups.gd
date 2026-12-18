@@ -1,7 +1,7 @@
 extends Node3D
 
-var game: Node
-var player: CharacterBody3D
+var game: Variant
+var player: Variant
 var rng := RandomNumberGenerator.new()
 var pickup_nodes: Array[Node3D] = []
 var respawn_timers: Array[float] = []
