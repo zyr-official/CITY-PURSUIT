@@ -33,15 +33,15 @@ void fragment() {
     vec2 facade_uv = vec2(horizontal, world_position.y);
     vec2 cell = fract(vec2(horizontal / 3.2, world_position.y / 4.5));
     vec2 coarse_uv = facade_uv * 0.62;
-    float plaster = noise21(coarse_uv * 2.0) * 0.075
-                  + noise21(coarse_uv * 9.0) * 0.026
-                  + (hash21(floor(coarse_uv * 30.0)) - 0.5) * 0.025;
+    float plaster = noise21(coarse_uv * 2.0) * 0.105
+                  + noise21(coarse_uv * 9.0) * 0.042
+                  + (hash21(floor(coarse_uv * 30.0)) - 0.5) * 0.04;
     float fine_grain = hash21(floor(facade_uv * 95.0)) - 0.5;
-    float brick_row = mod(floor(facade_uv.y / 0.72), 2.0);
-    float brick_x = facade_uv.x / 1.35 + brick_row * 0.5;
-    vec2 brick_cell = fract(vec2(brick_x, facade_uv.y / 0.72));
-    float mortar = step(0.94, brick_cell.x) + step(0.93, brick_cell.y);
-    float brick_variation = 0.82 + hash21(floor(vec2(brick_x, facade_uv.y / 0.72))) * 0.32;
+    float brick_row = mod(floor(facade_uv.y / 0.58), 2.0);
+    float brick_x = facade_uv.x / 1.05 + brick_row * 0.5;
+    vec2 brick_cell = fract(vec2(brick_x, facade_uv.y / 0.58));
+    float mortar = step(0.955, brick_cell.x) + step(0.94, brick_cell.y);
+    float brick_variation = 0.74 + hash21(floor(vec2(brick_x, facade_uv.y / 0.58))) * 0.42;
     vec3 brick = base_tint.rgb * vec3(1.08,0.83,0.68) * brick_variation;
     brick = mix(brick, base_tint.rgb * 0.55, clamp(mortar,0.0,1.0) * 0.55);
     vec3 plaster_color = base_tint.rgb * (0.88 + plaster + fine_grain * 0.035);
@@ -59,7 +59,8 @@ void fragment() {
     float mullion_v = window_mask * (1.0 - smoothstep(0.012,0.035,abs(cell.x-0.495)));
     float mullion_h = window_mask * (1.0 - smoothstep(0.012,0.035,abs(cell.y-0.50)));
     float lit = step(0.58, hash21(floor(vec2(horizontal / 3.2, world_position.y / 4.5))));
-    vec3 glass = mix(vec3(0.012,0.028,0.045), vec3(0.30,0.48,0.62), lit * 0.34);
+    float reflection_band = 0.5 + 0.5 * sin(world_position.y * 0.42 + horizontal * 0.16);
+    vec3 glass = mix(vec3(0.008,0.022,0.038), vec3(0.34,0.55,0.69), 0.20 + lit * 0.26 + reflection_band * 0.12);
     float window_area = window_mask * wall_face;
     vec3 color = mix(wall, glass, window_area);
     vec3 frame_color = mix(base_tint.rgb * 0.48, vec3(0.68,0.72,0.72), 0.48);
@@ -69,5 +70,5 @@ void fragment() {
     ALBEDO = color;
     ROUGHNESS = mix(0.92, 0.22, window_area);
     METALLIC = 0.08 * window_area;
-    EMISSION = glass * window_area * lit * 0.075;
+    EMISSION = glass * window_area * lit * 0.095;
 }
