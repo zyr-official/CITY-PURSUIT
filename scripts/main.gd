@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
     if is_instance_valid(player) and speed_label:
         speed_label.text = "SPEED  %03d km/h" % int(player.current_speed * 3.2)
     if is_instance_valid(player) and is_instance_valid(police):
-        var distance := player.global_position.distance_to(police.global_position)
+        var distance: float = player.global_position.distance_to(police.global_position)
         distance_label.text = "POLICE DISTANCE  %dm" % int(distance)
         mission_label.text = "SURVIVE  %02d:%02d  |  ESCAPE: %02d/12" % [int(elapsed_time / 60.0), int(elapsed_time) % 60, int(escape_time)]
         if distance < 4.5:
