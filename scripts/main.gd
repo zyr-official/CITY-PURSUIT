@@ -19,6 +19,8 @@ var state := "ready"
 var clock := 0.0
 var objective_label: Label
 var cash_label: Label
+var service_label: Label
+var service_cooldown := 0.0
 var cash := 0
 var mission_index := 0
 var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
@@ -115,6 +117,7 @@ func _process(delta: float) -> void:
     _update_helicopter(stars, delta)
     _update_roadblock(stars, delta)
     cash_label.text = "$ %d" % cash
+    _service_station_tick(delta)
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
         _pause_world(true)
@@ -231,7 +234,7 @@ func _input_setup() -> void:
     _key("brake", KEY_S); _key("brake", KEY_DOWN)
     _key("steer_left", KEY_A); _key("steer_left", KEY_LEFT)
     _key("steer_right", KEY_D); _key("steer_right", KEY_RIGHT)
-    _key("nitro", KEY_SHIFT); _key("handbrake", KEY_SPACE); _key("jump", KEY_E)
+    _key("nitro", KEY_SHIFT); _key("handbrake", KEY_SPACE); _key("jump", KEY_E); _key("service", KEY_R)
 
 func _key(action: String, key: Key) -> void:
     if not InputMap.has_action(action): InputMap.add_action(action)
@@ -1268,6 +1271,8 @@ func _hud() -> void:
     health_label=_label(rp,Vector2(10,8),14,"CAR 100%")
     nitro_label=_label(rp,Vector2(10,37),14,"NITRO 100%")
     cash_label=_label(rp,Vector2(10,57),14,"$ 0")
+    service_label = _label(layer, Vector2(220, 205), 17, "")
+    service_label.add_theme_color_override("font_color", Color(1.0,0.88,0.35))
     var objective_panel := ColorRect.new()
     objective_panel.color = Color(0.015,0.025,0.045,0.78)
     objective_panel.position = Vector2(14,132)
@@ -1290,6 +1295,7 @@ func _hud() -> void:
     _touch(layer,"N₂O",Vector2(-96,-174),"nitro",true)
     _touch(layer,"DRIFT",Vector2(196,-96),"handbrake",false)
     _touch(layer,"JUMP",Vector2(196,-174),"jump",false)
+    _touch(layer,"FIX",Vector2(286,-174),"service",false)
 
 func _label(parent: Control,p: Vector2,size: int,value: String) -> Label:
     var l:=Label.new()
@@ -1370,6 +1376,43 @@ func _mission_place_marker() -> void:
         if dz > world_half: target.z -= WORLD_SIZE
         elif dz < -world_half: target.z += WORLD_SIZE
     checkpoint_marker.global_position = target + Vector3(0,1.6,0)
+
+
+func _service_station_tick(delta: float) -> void:
+    service_cooldown = maxf(0.0, service_cooldown - delta)
+    if not is_instance_valid(player) or not is_instance_valid(service_label):
+        return
+    var station := Vector3(-185.0, 0.0, 175.0)
+    var distance := _wrapped_distance(player.global_position, station)
+    if distance > 13.0:
+        service_label.text = ""
+        return
+    service_label.text = "SERVICE BAY  •  PRESS R / FIX  •  $250"
+    if Input.is_action_just_pressed("service") and service_cooldown <= 0.0:
+        if cash < 250:
+            service_label.text = "NOT ENOUGH CASH  •  NEED $250"
+            service_cooldown = 1.0
+            return
+        cash -= 250
+        player.health = 100.0
+        player.engine_health = 100.0
+        player.nitro = 100.0
+        for i in range(player.wheel_health.size()):
+            player.wheel_health[i] = 100.0
+        player.damage_level = 0
+        player.rollover_timer = 0.0
+        player.visual_roll = 0.0
+        for panel_key in player.detachable_panels:
+            var panel = player.detachable_panels[panel_key]
+            if is_instance_valid(panel):
+                panel.visible = true
+            player.detached_parts[panel_key] = false
+        if player.has_method("_update_damage_visual"):
+            player.call("_update_damage_visual")
+        if progression != null and progression.has_method("_save"):
+            progression.call("_save")
+        service_label.text = "VEHICLE REPAIRED  •  TANK FULL"
+        service_cooldown = 1.4
 
 func _mission_tick() -> void:
     if not is_instance_valid(player) or not is_instance_valid(checkpoint_marker):
