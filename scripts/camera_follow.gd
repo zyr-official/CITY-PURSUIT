@@ -9,7 +9,7 @@ func _ready() -> void:
     add_to_group("player_camera_follow")
     if is_instance_valid(target):
         var forward := -target.global_transform.basis.z
-        smooth_position = target.global_position - forward * 18.0 + Vector3(0, 17.0, 0)
+        smooth_position = target.global_position - forward * 17.0 + Vector3(0, 21.0, 0)
         smooth_look = target.global_position + Vector3(0, 0.6, 0)
 
 func _process(delta: float) -> void:
@@ -19,8 +19,8 @@ func _process(delta: float) -> void:
     var speed := absf(float(target.get("current_speed")))
     var speed_ratio := clampf(speed / 40.0, 0.0, 1.0)
     # Elevated three-quarter chase camera, matching the reference game's readable city view.
-    var rear_distance := 18.0 + speed_ratio * 2.5
-    var height := 17.0 + speed_ratio * 2.5
+    var rear_distance := 17.0 + speed_ratio * 2.0
+    var height := 21.0 + speed_ratio * 1.5
     var desired := target.global_position - forward * rear_distance + Vector3(0, height, 0)
     var look_target := target.global_position + forward * (2.5 + speed_ratio * 2.0) + Vector3(0, 0.6, 0)
     # Prevent the chase camera from passing through nearby buildings or props.
@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
     smooth_look = smooth_look.lerp(look_target, clampf(delta * 5.0, 0.0, 1.0))
     camera.global_position = smooth_position
     camera.look_at(smooth_look, Vector3.UP)
-    camera.fov = lerpf(camera.fov, 56.0 + speed_ratio * 5.0, delta * 2.0)
+    camera.fov = lerpf(camera.fov, 62.0 + speed_ratio * 4.0, delta * 2.0)
 
 
 func snap_to_target() -> void:
@@ -43,7 +43,7 @@ func snap_to_target() -> void:
     var forward := -target.global_transform.basis.z
     var speed := absf(float(target.get("current_speed")))
     var ratio := clampf(speed / 40.0, 0.0, 1.0)
-    smooth_position = target.global_position - forward * (18.0 + ratio * 2.5) + Vector3(0,17.0 + ratio * 2.5,0)
+    smooth_position = target.global_position - forward * (17.0 + ratio * 2.0) + Vector3(0,21.0 + ratio * 1.5,0)
     smooth_look = target.global_position + forward * (2.5 + ratio * 2.0) + Vector3(0,0.6,0)
     camera.global_position = smooth_position
     camera.look_at(smooth_look, Vector3.UP)
