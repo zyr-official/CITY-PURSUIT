@@ -1470,10 +1470,9 @@ func _mission_tick() -> void:
         var reward := 250 + mission_index * 100
         cash += reward
         run_checkpoints += 1
+        var unlock_message := ""
         if is_instance_valid(progression) and progression.has_method("award_checkpoint"):
-            var unlock_message: String = progression.call("award_checkpoint")
-            if not unlock_message.is_empty():
-                message_label.text = unlock_message
+            unlock_message = progression.call("award_checkpoint")
         mission_index += 1
         if mission_index >= mission_points.size():
             mission_index = 0
@@ -1481,6 +1480,8 @@ func _mission_tick() -> void:
         if is_instance_valid(progression): progression._save()
         _mission_place_marker()
         objective_label.text = "%s  •  CHECKPOINT %d/%d  •  +$%d" % [mission_titles[mission_index],mission_index+1,mission_points.size(),reward]
+        if not unlock_message.is_empty():
+            objective_label.text = "UNLOCKED: " + unlock_message
 
 func _start() -> void:
     if state == "busted":
@@ -1507,7 +1508,7 @@ func _begin_run() -> void:
 func _show_chase_results(result_title: String) -> void:
     title_label.text = result_title
     var earned := maxi(0, cash - run_start_cash)
-    message_label.text = "CHASE REPORT\\nTIME  %02d:%02d     DISTANCE  %.1f KM\\nTOP SPEED  %d KM/H     MAX WANTED  %d/4\\nCHECKPOINTS  %d     IMPACTS  %d\\nREWARDS EARNED  $%d" % [int(clock / 60.0), int(clock) % 60, run_distance / 1000.0, int(run_peak_speed), run_peak_wanted, run_checkpoints, run_collisions, earned]
+    message_label.text = "CHASE REPORT\nTIME  %02d:%02d     DISTANCE  %.1f KM\\nTOP SPEED  %d KM/H     MAX WANTED  %d/4\\nCHECKPOINTS  %d     IMPACTS  %d\\nREWARDS EARNED  $%d" % [int(clock / 60.0), int(clock) % 60, run_distance / 1000.0, int(run_peak_speed), run_peak_wanted, run_checkpoints, run_collisions, earned]
     start_button.text = "RUN AGAIN"
     overlay.visible = true
     run_started = false
