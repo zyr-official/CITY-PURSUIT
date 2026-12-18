@@ -36,6 +36,7 @@ void fragment() {
     float plaster = noise21(coarse_uv * 2.0) * 0.075
                   + noise21(coarse_uv * 9.0) * 0.026
                   + (hash21(floor(coarse_uv * 30.0)) - 0.5) * 0.025;
+    float fine_grain = hash21(floor(facade_uv * 95.0)) - 0.5;
     float brick_row = mod(floor(facade_uv.y / 0.72), 2.0);
     float brick_x = facade_uv.x / 1.35 + brick_row * 0.5;
     vec2 brick_cell = fract(vec2(brick_x, facade_uv.y / 0.72));
@@ -43,18 +44,30 @@ void fragment() {
     float brick_variation = 0.82 + hash21(floor(vec2(brick_x, facade_uv.y / 0.72))) * 0.32;
     vec3 brick = base_tint.rgb * vec3(1.08,0.83,0.68) * brick_variation;
     brick = mix(brick, base_tint.rgb * 0.55, clamp(mortar,0.0,1.0) * 0.55);
-    vec3 plaster_color = base_tint.rgb * (0.88 + plaster);
+    vec3 plaster_color = base_tint.rgb * (0.88 + plaster + fine_grain * 0.035);
     float stain = smoothstep(0.62,0.94,noise21(vec2(horizontal*0.16,world_position.y*0.035)));
-    plaster_color *= 1.0 - stain * 0.12;
+    float rain_streak = smoothstep(0.68,0.92,noise21(vec2(floor(horizontal*1.7),world_position.y*0.12)));
+    plaster_color *= 1.0 - stain * 0.12 - rain_streak * 0.045;
     vec3 wall = mix(plaster_color, brick, brick_amount);
+
     float window_mask = step(0.16, cell.x) * (1.0 - step(0.83, cell.x))
         * step(0.20, cell.y) * (1.0 - step(0.80, cell.y));
     float wall_face = 1.0 - smoothstep(0.25, 0.82, n.y);
+    float edge_x = min(cell.x - 0.16, 0.83 - cell.x);
+    float edge_y = min(cell.y - 0.20, 0.80 - cell.y);
+    float frame_mask = window_mask * (1.0 - smoothstep(0.025,0.055,min(edge_x,edge_y)));
+    float mullion_v = window_mask * (1.0 - smoothstep(0.012,0.035,abs(cell.x-0.495)));
+    float mullion_h = window_mask * (1.0 - smoothstep(0.012,0.035,abs(cell.y-0.50)));
     float lit = step(0.58, hash21(floor(vec2(horizontal / 3.2, world_position.y / 4.5))));
-    vec3 glass = mix(vec3(0.018,0.045,0.07), vec3(0.38,0.55,0.68), lit * 0.24);
-    vec3 color = mix(wall, glass, window_mask * wall_face);
+    vec3 glass = mix(vec3(0.012,0.028,0.045), vec3(0.30,0.48,0.62), lit * 0.34);
+    float window_area = window_mask * wall_face;
+    vec3 color = mix(wall, glass, window_area);
+    vec3 frame_color = mix(base_tint.rgb * 0.48, vec3(0.68,0.72,0.72), 0.48);
+    color = mix(color, frame_color, max(frame_mask,mullion_v*0.8,mullion_h*0.8) * wall_face);
+    float slab_line = 1.0 - smoothstep(0.012,0.04,abs(fract(world_position.y/3.5)-0.08));
+    color = mix(color, base_tint.rgb*0.72, slab_line * wall_face * 0.16);
     ALBEDO = color;
-    ROUGHNESS = mix(0.9, 0.24, window_mask * wall_face);
-    METALLIC = 0.08 * window_mask * wall_face;
-    EMISSION = glass * window_mask * wall_face * lit * 0.06;
+    ROUGHNESS = mix(0.92, 0.22, window_area);
+    METALLIC = 0.08 * window_area;
+    EMISSION = glass * window_area * lit * 0.075;
 }
