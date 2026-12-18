@@ -25,6 +25,7 @@ var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vecto
 var checkpoint_marker: MeshInstance3D
 var progression: Node
 var backup_police: Node3D
+var special_police: Node3D
 var police_helicopter: Node3D
 var roadblock_cooldown := 0.0
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
@@ -136,6 +137,21 @@ func _update_backup_police(stars: int) -> void:
         backup_police.set("target", player)
         backup_police.set("chase_speed", 32.0 if stars >= 3 else 27.0)
         backup_police.set("pursuit_mode", "flanker")
+    if stars >= 3 and not is_instance_valid(special_police):
+        var forward: Vector3 = -player.global_transform.basis.z
+        var spawn := player.global_position - forward * 42.0
+        spawn.y = 0.03
+        spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
+        spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
+        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "variant_suv")
+        special_police.name = "HeavyPoliceUnit"
+        special_police.set_script(load("res://scripts/police.gd"))
+        special_police.set("target", player)
+        special_police.set("pursuit_mode", "blocker")
+        special_police.set("chase_speed", 25.0)
+    elif stars < 3 and is_instance_valid(special_police):
+        special_police.queue_free()
+        special_police = null
 
 func _update_helicopter(stars: int, delta: float) -> void:
     if stars >= 3 and not is_instance_valid(police_helicopter):
@@ -303,8 +319,25 @@ func _city() -> void:
                     var w := rng.randf_range(14.0,19.0)
                     var dep := rng.randf_range(14.0,19.0)
                     var h := rng.randf_range(10.0,25.0)
+                    if bx >= 0 and bz < 0:
+                        h = rng.randf_range(18.0,32.0)
+                    elif bx < 0 and bz < 0:
+                        h = rng.randf_range(9.0,19.0)
+                    elif bx < 0 and bz >= 0:
+                        h = rng.randf_range(5.5,12.0)
+                    else:
+                        h = rng.randf_range(8.0,17.0)
                     var pos := Vector3(cx+sx*rng.randf_range(12.0,15.0),h/2.0,cz+sz*rng.randf_range(12.0,15.0))
-                    var col: Color = palette[rng.randi_range(0,palette.size()-1)]
+                    var district_palette: Array = palette
+                    if bx >= 0 and bz < 0:
+                        district_palette = [Color(0.36,0.48,0.58),Color(0.52,0.62,0.69),Color(0.74,0.78,0.79),Color(0.26,0.34,0.43)]
+                    elif bx < 0 and bz < 0:
+                        district_palette = [Color(0.72,0.34,0.21),Color(0.83,0.53,0.31),Color(0.88,0.72,0.48),Color(0.61,0.29,0.2)]
+                    elif bx < 0 and bz >= 0:
+                        district_palette = [Color(0.76,0.83,0.68),Color(0.84,0.72,0.56),Color(0.68,0.78,0.74),Color(0.87,0.84,0.7)]
+                    else:
+                        district_palette = [Color(0.48,0.51,0.5),Color(0.62,0.57,0.48),Color(0.38,0.44,0.46),Color(0.72,0.67,0.56)]
+                    var col: Color = district_palette[rng.randi_range(0,district_palette.size()-1)]
                     if bx == -2 and bz == -2 and sx < 0.0 and sz < 0.0:
                         _gas_station(pos)
                     elif bx == 1 and bz == 1 and sx > 0.0 and sz < 0.0:
