@@ -86,6 +86,7 @@ func _ready() -> void:
     add_child(advanced_world)
     advanced_world.build(self)
     await get_tree().process_frame
+    _apply_mobile_visibility_budget()
     _vehicles()
     _mission_setup()
     _camera()
@@ -105,6 +106,26 @@ func _ready() -> void:
     if is_instance_valid(garage_menu_button):
         garage_menu_button.text = "VEHICLE COLLECTION"
     overlay.visible = true
+
+
+func _apply_mobile_visibility_budget() -> void:
+    if not OS.has_feature("mobile"):
+        return
+    # Keep the road network and large building silhouettes visible, but stop
+    # drawing tiny street clutter once it is outside the useful chase-camera range.
+    var hidden_meshes := 0
+    for node in find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if not is_instance_valid(mesh_instance) or mesh_instance.mesh == null:
+            continue
+        var bounds := mesh_instance.mesh.get_aabb()
+        var largest_axis := maxf(bounds.size.x, maxf(bounds.size.y, bounds.size.z))
+        if largest_axis <= 12.0:
+            mesh_instance.visibility_range_end = 145.0
+            mesh_instance.visibility_range_end_margin = 10.0
+            mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            hidden_meshes += 1
+    print("Mobile visibility budget applied to ", hidden_meshes, " small meshes.")
 
 func _process(delta: float) -> void:
     _quality_monitor(delta)
