@@ -370,10 +370,41 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
     _box(self,p+Vector3(0,-s.y/2.0+1.15,s.z/2.0+0.08),Vector3(2.0,2.25,0.12),door_mat,false)
     _box(self,p+Vector3(0,-s.y/2.0+2.35,s.z/2.0+0.22),Vector3(s.x*0.72,0.22,0.5),Color(0.98,0.88,0.65),false)
     _box(self,p+Vector3(0.0,-s.y/2.0+0.9,s.z/2.0+0.16),Vector3(1.65,1.25,0.08),Color(0.88,0.22,0.08),false)
-    # Rooftop vents and a small parapet create the toy-city silhouette.
+    # Layered roofline and equipment create distinct building silhouettes.
     _box(self,p+Vector3(0,s.y/2.0+0.34,0),Vector3(s.x+0.85,0.42,s.z+0.85),tint.darkened(0.12),false)
+    var roof_variant := rng.randi_range(0, 3)
     for k in range(2):
         _box(self,p+Vector3(-s.x*0.22+float(k)*s.x*0.42,s.y/2.0+0.62,-s.z*0.18),Vector3(1.1,0.45,0.9),Color(0.72,0.75,0.73),false)
+    if roof_variant == 0:
+        _box(self,p+Vector3(0.0,s.y/2.0+1.05,0.0),Vector3(1.7,0.22,1.7),Color(0.25,0.29,0.31),false)
+        _box(self,p+Vector3(0.0,s.y/2.0+2.0,0.0),Vector3(1.35,1.65,1.35),Color(0.68,0.76,0.78),false)
+        _box(self,p+Vector3(0.0,s.y/2.0+2.88,0.0),Vector3(1.48,0.12,1.48),Color(0.2,0.27,0.3),false)
+    elif roof_variant == 1:
+        for panel_i in range(3):
+            var panel := _box(self,p+Vector3(-2.1+float(panel_i)*1.45,s.y/2.0+0.78,-1.0),Vector3(1.25,0.08,1.65),Color(0.045,0.12,0.2),false)
+            panel.rotation.x = deg_to_rad(-12.0)
+    elif roof_variant == 2:
+        _box(self,p+Vector3(0.0,s.y/2.0+1.25,-s.z*0.32),Vector3(minf(s.x*0.72,7.0),1.25,0.18),Color(0.13,0.17,0.2),false)
+        _box(self,p+Vector3(0.0,s.y/2.0+1.25,-s.z*0.32-0.11),Vector3(minf(s.x*0.58,5.8),0.78,0.04),Color(0.95,0.42,0.12),false)
+    if rng.randf() > 0.28:
+        for floor_i in range(1, floors, 2):
+            var ac_y := p.y-s.y/2.0+2.1+float(floor_i)*3.5
+            _box(self,p+Vector3(s.x/2.0+0.18,ac_y,-s.z*0.2),Vector3(0.34,0.48,0.9),Color(0.68,0.72,0.73),false)
+            _box(self,p+Vector3(s.x/2.0+0.37,ac_y,-s.z*0.2),Vector3(0.05,0.28,0.62),Color(0.19,0.24,0.27),false)
+    _box(self,p+Vector3(-s.x/2.0-0.06,0.0,s.z/2.0+0.2),Vector3(0.12,s.y,0.12),Color(0.68,0.56,0.35),false)
+    var sign_colors := [Color(0.08,0.3,0.48),Color(0.68,0.16,0.08),Color(0.16,0.42,0.25),Color(0.42,0.2,0.48)]
+    var sign_color: Color = sign_colors[rng.randi_range(0,3)]
+    _box(self,p+Vector3(0,-s.y/2.0+3.0,s.z/2.0+0.3),Vector3(s.x*0.78,0.42,0.16),sign_color,false)
+    if s.x > 15.0:
+        for stripe_i in range(5):
+            _box(self,p+Vector3(-s.x*0.3+float(stripe_i)*s.x*0.15,-s.y/2.0+2.42,s.z/2.0+0.38),Vector3(0.42,0.12,0.62),Color(0.96,0.86,0.64),false)
+    if rng.randf() > 0.52 and s.y > 13.0:
+        var balcony_y := p.y-s.y/2.0+5.0
+        var balcony_width := minf(s.x*0.58,7.0)
+        _box(self,p+Vector3(0,balcony_y,s.z/2.0+0.72),Vector3(balcony_width,0.14,1.35),Color(0.55,0.58,0.58),false)
+        _box(self,p+Vector3(0,balcony_y+0.58,s.z/2.0+1.32),Vector3(balcony_width,0.1,0.1),Color(0.16,0.2,0.22),false)
+        for rail_i in range(5):
+            _box(self,p+Vector3(-balcony_width*0.4+float(rail_i)*balcony_width*0.2,balcony_y+0.28,s.z/2.0+1.32),Vector3(0.07,0.55,0.07),Color(0.16,0.2,0.22),false)
 
 func _tree(p: Vector3) -> void:
     # Faceted low-poly trees: chunky angular crowns, warm trunks and varied silhouettes.
