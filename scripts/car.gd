@@ -4,6 +4,7 @@ extends CharacterBody3D
 var current_speed := 0.0
 var health := 100.0
 var nitro := 100.0
+var fuel := 100.0
 var hit_cooldown := 0.0
 var steering_visual := 0.0
 var max_speed_bonus := 0.0
@@ -80,6 +81,11 @@ func _physics_process(delta: float) -> void:
     var braking := Input.get_action_strength("brake")
     var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
     var boost := Input.get_action_strength("nitro") > 0.1 and nitro > 0.0 and current_speed > 5.0
+    if throttle > 0.05 or boost:
+        fuel = maxf(0.0, fuel - delta * (0.12 + absf(current_speed) * 0.0025))
+    if fuel <= 0.0:
+        throttle = 0.0
+        boost = false
     var handbrake := Input.get_action_strength("handbrake") > 0.1
     if Input.is_action_just_pressed("jump") and is_on_floor() and jump_cooldown <= 0.0:
         velocity.y = 11.5 if handling_profile != "heavy" else 8.5
