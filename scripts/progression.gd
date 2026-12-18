@@ -188,6 +188,7 @@ func _apply_vehicle() -> void:
         return
     var old_visual := player.get_node_or_null("VehicleVisual")
     if old_visual != null:
+        player.remove_child(old_visual)
         old_visual.queue_free()
     var model_path := "res://assets/cars/" + str(VEHICLES[selected]["file"])
     var packed := load(model_path) as PackedScene
