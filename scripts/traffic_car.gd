@@ -30,10 +30,10 @@ func _physics_process(delta: float) -> void:
     move_and_slide()
     for wheel in wheel_nodes:
         wheel.rotate_x(-moving_speed * delta / 0.37)
-    if global_position.x > 255.0: global_position.x = -255.0
-    if global_position.x < -255.0: global_position.x = 255.0
-    if global_position.z > 255.0: global_position.z = -255.0
-    if global_position.z < -255.0: global_position.z = 255.0
+    if global_position.x >= 280.0: global_position.x -= 560.0
+    elif global_position.x < -280.0: global_position.x += 560.0
+    if global_position.z >= 280.0: global_position.z -= 560.0
+    elif global_position.z < -280.0: global_position.z += 560.0
 
 func _face_direction() -> void:
     if travel_direction.length_squared() > 0.5:
