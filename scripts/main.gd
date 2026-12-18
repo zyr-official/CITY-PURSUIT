@@ -75,6 +75,7 @@ func _ready() -> void:
     _city()
     await get_tree().process_frame
     _street_details()
+    _road_signs_and_signals()
     await get_tree().process_frame
     _toy_landmarks()
     await get_tree().process_frame
@@ -387,6 +388,38 @@ func _street_details() -> void:
             for side in [-1.0,1.0]:
                 _box(self,Vector3(cx+side*8.9,0.19,cz),Vector3(0.22,0.12,12.0),Color("#B7BBC3"),false)
                 _box(self,Vector3(cx,0.19,cz+side*8.9),Vector3(12.0,0.12,0.22),Color("#B7BBC3"),false)
+
+
+func _road_signs_and_signals() -> void:
+    # Add a restrained set of readable street furniture at alternating
+    # intersections so the city feels navigable without overwhelming mobile GPUs.
+    var pole_mat := Color("#303846")
+    var housing_mat := Color("#202A35")
+    var red_mat := Color("#E94B45")
+    var amber_mat := Color("#F2C14E")
+    var green_mat := Color("#69B96B")
+    for ix in range(-RADIUS, RADIUS + 1, 2):
+        for iz in range(-RADIUS, RADIUS + 1, 2):
+            var cx := float(ix) * BLOCK
+            var cz := float(iz) * BLOCK
+            var pole_x := cx + 8.45
+            var pole_z := cz + 8.45
+            _box(self, Vector3(pole_x, 2.25, pole_z), Vector3(0.16, 4.5, 0.16), pole_mat, false)
+            _box(self, Vector3(pole_x - 1.0, 4.35, pole_z), Vector3(2.0, 0.14, 0.14), pole_mat, false)
+            _box(self, Vector3(pole_x - 1.72, 4.0, pole_z), Vector3(0.48, 1.05, 0.38), housing_mat, false)
+            _box(self, Vector3(pole_x - 1.72, 4.32, pole_z + 0.205), Vector3(0.22, 0.22, 0.045), red_mat, false)
+            _box(self, Vector3(pole_x - 1.72, 4.0, pole_z + 0.205), Vector3(0.22, 0.22, 0.045), amber_mat, false)
+            _box(self, Vector3(pole_x - 1.72, 3.68, pole_z + 0.205), Vector3(0.22, 0.22, 0.045), green_mat, false)
+            # A blue street-name blade on the same corner post.
+            _box(self, Vector3(pole_x + 0.52, 2.95, pole_z), Vector3(1.35, 0.34, 0.12), Color("#477FA8"), false)
+            _box(self, Vector3(pole_x + 0.52, 2.95, pole_z + 0.075), Vector3(0.82, 0.045, 0.025), Color("#F4F4EF"), false)
+    # A few speed-limit signs along the outer avenues.
+    for axis in range(-RADIUS, RADIUS + 1, 2):
+        var along := float(axis) * BLOCK + 12.0
+        var sx := float(axis) * BLOCK - 8.7
+        _box(self, Vector3(sx, 1.45, along), Vector3(0.12, 2.9, 0.12), pole_mat, false)
+        _box(self, Vector3(sx, 2.65, along), Vector3(0.78, 0.78, 0.12), Color("#F4F4EF"), false)
+        _box(self, Vector3(sx, 2.65, along + 0.075), Vector3(0.58, 0.58, 0.025), Color("#C4554A"), false)
 
 
 func _building_box(p: Vector3, size: Vector3, tint: Color) -> void:
