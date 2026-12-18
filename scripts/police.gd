@@ -22,37 +22,35 @@ const WORLD_HALF := 200.0
 const WORLD_SIZE := 400.0
 
 func _ready() -> void:
-    # All patrol units share one immutable road grid instead of allocating
-    # and filling a 81x81 AStar map for every backup vehicle.
     if shared_nav == null:
         shared_nav = AStarGrid2D.new()
-        shared_nav.region = Rect2i(0, 0, 81, 81)
-        shared_nav.cell_size = Vector2(5, 5)
-        shared_nav.offset = Vector2(-200, -200)
+        shared_nav.region = Rect2i(0,0,81,81)
+        shared_nav.cell_size = Vector2(5,5)
+        shared_nav.offset = Vector2(-200,-200)
         shared_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
         shared_nav.update()
         for x in range(81):
-            for z in range(113):
-                var wx := float(x) * 5.0 - 200.0
-                var wz := float(z) * 5.0 - 200.0
-                var dx := absf(wx - roundf(wx / 40.0) * 70.0)
-                var dz := absf(wz - roundf(wz / 40.0) * 70.0)
-                if dx > 6.0 and dz > 6.0:
-                    shared_nav.set_point_solid(Vector2i(x, z), true)
-    nav = shared_nav
-    nav_ready = true
-    flank_sign = -1.0 if randi() % 2 == 0 else 1.0
-    red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
-    blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
-    siren_audio = AudioStreamPlayer3D.new()
-    siren_audio.name = "PoliceSirenAudio"
-    var siren_stream := AudioStreamGenerator.new()
-    siren_stream.mix_rate = siren_sample_rate
-    siren_stream.buffer_length = 0.18
-    siren_audio.stream = siren_stream
-    siren_audio.volume_db = -10.0
-    siren_audio.max_distance = 105.0
-    siren_audio.unit_size = 9.0
+            for z in range(81):
+                var wx := float(x)*5.0-200.0
+                var wz := float(z)*5.0-200.0
+                var dx := absf(wx-roundf(wx/40.0)*40.0)
+                var dz := absf(wz-roundf(wz/40.0)*40.0)
+                if dx>6.0 and dz>6.0:
+                    shared_nav.set_point_solid(Vector2i(x,z),true)
+    nav=shared_nav
+    nav_ready=true
+    flank_sign=-1.0 if randi()%2==0 else 1.0
+    red_light=_make_beacon(Vector3(-0.42,1.8,0.0),Color(1.0,0.025,0.01))
+    blue_light=_make_beacon(Vector3(0.42,1.8,0.0),Color(0.02,0.2,1.0))
+    siren_audio=AudioStreamPlayer3D.new()
+    siren_audio.name="PoliceSirenAudio"
+    var siren_stream:=AudioStreamGenerator.new()
+    siren_stream.mix_rate=siren_sample_rate
+    siren_stream.buffer_length=0.18
+    siren_audio.stream=siren_stream
+    siren_audio.volume_db=-10.0
+    siren_audio.max_distance=105.0
+    siren_audio.unit_size=9.0
     add_child(siren_audio)
     siren_audio.play()
 
@@ -140,17 +138,18 @@ func _refresh_path_to(goal: Vector3) -> void:
         path_points.append(Vector2(float(id.x) * 5.0 - 200.0, float(id.y) * 5.0 - 200.0))
 
 func _nearest_road_id(pos: Vector3) -> Vector2i:
-    var x := clampi(roundi((pos.x + 200.0) / 5.0), 0, 80)
-    var z := clampi(roundi((pos.z + 200.0) / 5.0), 0, 112)
-    var wx := float(x) * 5.0 - 280.0
-    var wz := float(z) * 5.0 - 280.0
-    var dx := absf(wx - roundf(wx / 70.0) * 70.0)
-    var dz := absf(wz - roundf(wz / 70.0) * 70.0)
-    if dx > 6.0:
-        x = clampi(roundi((roundf(wx / 70.0) * 70.0 + 200.0) / 5.0), 0, 112)
-    if dz > 6.0:
-        z = clampi(roundi((roundf(wz / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
-    return Vector2i(x, z)
+    var x := clampi(roundi((pos.x+200.0)/5.0),0,80)
+    var z := clampi(roundi((pos.z+200.0)/5.0),0,80)
+    var wx := float(x)*5.0-200.0
+    var wz := float(z)*5.0-200.0
+    var road_x := roundf(wx/40.0)*40.0
+    var road_z := roundf(wz/40.0)*40.0
+    if absf(wx-road_x)>6.0:
+        x=clampi(roundi((road_x+200.0)/5.0),0,80)
+    if absf(wz-road_z)>6.0:
+        z=clampi(roundi((road_z+200.0)/5.0),0,80)
+    return Vector2i(x,z)
+
 
 func _nearest_target_image(target_pos: Vector3, from_pos: Vector3) -> Vector3:
     var result := target_pos
