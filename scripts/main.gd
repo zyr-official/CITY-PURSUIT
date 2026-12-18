@@ -202,9 +202,8 @@ func _update_backup_police(stars: int) -> void:
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "rally_sedan_candeia.glb")
+        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "rally_sedan_candeia.glb", "res://scripts/police.gd")
         backup_police.name = "BackupPolice"
-        backup_police.set_script(load("res://scripts/police.gd"))
         backup_police.set("target", player)
         backup_police.set("pursuit_mode", "flanker")
     elif is_instance_valid(backup_police):
@@ -217,9 +216,8 @@ func _update_backup_police(stars: int) -> void:
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "variant_suv")
+        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "variant_suv", "res://scripts/police.gd")
         special_police.name = "HeavyPoliceUnit"
-        special_police.set_script(load("res://scripts/police.gd"))
         special_police.set("target", player)
         special_police.set("pursuit_mode", "blocker")
         special_police.set("chase_speed", 25.0)
@@ -630,9 +628,8 @@ func _toy_landmarks() -> void:
     _box(self,Vector3(-185,4.05,179),Vector3(21,0.12,6),Color("#F2C14E"),false)
 
 func _vehicles() -> void:
-    player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
+    player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb","res://scripts/car.gd")
     player.name="PlayerCar"
-    player.set_script(load("res://scripts/car.gd"))
     player.set("handling_profile", "sport")
     var engine_audio := AudioStreamPlayer3D.new()
     engine_audio.name = "EngineAudio"
@@ -640,9 +637,8 @@ func _vehicles() -> void:
     engine_audio.set("target", player)
     player.add_child(engine_audio)
     _add_player_headlights(player)
-    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"rally_sedan_candeia.glb")
+    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"rally_sedan_candeia.glb","res://scripts/police.gd")
     police.name="PoliceCar"
-    police.set_script(load("res://scripts/police.gd"))
     police.target=player
     var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5),Color(0.08,0.1,0.12),Color(0.9,0.88,0.78),Color(0.12,0.32,0.68)]
     var traffic_count := 10 if OS.has_feature("mobile") else 16
@@ -668,9 +664,8 @@ func _vehicles() -> void:
             "street_hatchback_bombom.glb"
         ]
         var traffic_model: String = model_names[rng.randi_range(0,model_names.size()-1)]
-        var t:=_car(pos,colors[i%colors.size()],false,traffic_model)
+        var t:=_car(pos,colors[i%colors.size()],false,traffic_model,"res://scripts/traffic_car.gd")
         t.add_to_group("traffic")
-        t.set_script(load("res://scripts/traffic_car.gd"))
         t.travel_direction=dir
         t.cruise_speed=rng.randf_range(8,14)
 
@@ -699,13 +694,13 @@ func _vehicles() -> void:
         "street_hatchback_bombom.glb","rally_coupe_brasa.glb"
     ]
     for i in range(parked_slots.size()):
-        var parked := _car(parked_slots[i],parked_colors[i],false,parked_models[i])
+        var parked := _car(parked_slots[i],parked_colors[i],false,parked_models[i],"res://scripts/car.gd")
         parked.name = "ParkedVehicle_%02d" % i
         parked.rotation.y = PI/2.0 if i >= 4 else 0.0
         parked.set_physics_process(false)
         parked.set_process(false)
 
-func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterBody3D:
+func _car(pos: Vector3, col: Color, cop: bool, model_file: String, behavior_script: String = "") -> CharacterBody3D:
     var c := CharacterBody3D.new()
     c.position = pos
     # Soft, simple contact shadow keeps the vehicle readable without cast-shadow noise.
@@ -803,6 +798,8 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
         rear_number.modulate = Color("#152B43")
         c.add_child(rear_number)
 
+    if not behavior_script.is_empty():
+        c.set_script(load(behavior_script))
     add_child(c)
     return c
 
