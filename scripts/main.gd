@@ -1299,7 +1299,7 @@ func _hud() -> void:
     _touch(layer,"N₂O",Vector2(-96,-174),"nitro",true)
     _touch(layer,"DRIFT",Vector2(196,-96),"handbrake",false)
     _touch(layer,"JUMP",Vector2(196,-174),"jump",false)
-    _touch(layer,"FIX",Vector2(286,-174),"service",false)
+    _touch(layer,"FIX",Vector2(-186,-174),"service",true)
 
 func _label(parent: Control,p: Vector2,size: int,value: String) -> Label:
     var l:=Label.new()
