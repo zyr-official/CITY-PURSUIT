@@ -21,4 +21,7 @@ jobs:
       - name: Import and parse project
         run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --editor --path . --quit
       - name: Runtime smoke test
-        run: godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 120
+        run: |
+          set -o pipefail
+          godot-bin/Godot_v4.4.1-stable_linux.x86_64 --headless --path . --quit-after 120 2>&1 | tee smoke.log
+          if grep -E 'SCRIPT ERROR|ERROR:' smoke.log; then exit 1; fi
