@@ -1,7 +1,12 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-uniform vec4 road_tint : source_color = vec4(0.115, 0.125, 0.14, 1.0);\nvarying vec3 world_pos;\n\nvoid vertex() {\n    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n}
+uniform vec4 road_tint : source_color = vec4(0.115, 0.125, 0.14, 1.0);
+varying vec3 world_pos;
+
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -10,7 +15,6 @@ float hash21(vec2 p) {
 }
 
 void fragment() {
-    vec3 world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     vec2 p = world_pos.xz;
     float grain = hash21(floor(p * 5.0));
     float grit = hash21(floor(p * 34.0));
