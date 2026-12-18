@@ -357,10 +357,14 @@ func _city() -> void:
             _box(self,Vector3(road_at,0.025,along),Vector3(0.18,0.035,9.0),Color("#F4F4EF"),false)
             _box(self,Vector3(along,0.025,road_at),Vector3(9.0,0.035,0.18),Color("#F4F4EF"),false)
         for side in [-1.0,1.0]:
-            for bar in range(4):
-                var off := -4.2+float(bar)*2.8
-                _box(self,Vector3(road_at+off,0.045,road_at+side*7.2),Vector3(1.7,0.05,2.0),Color("#F4F4EF"),false)
-                _box(self,Vector3(road_at+side*7.2,0.045,road_at+off),Vector3(2.0,0.05,1.7),Color("#F4F4EF"),false)
+            for bar in range(5):
+                var off := -4.4 + float(bar) * 2.2
+                # Zebra crossings sit inside the asphalt at each approach,
+                # not on the sidewalk beyond the curb.
+                _box(self,Vector3(road_at+off,0.045,road_at+side*4.55),Vector3(1.45,0.05,0.42),Color("#F4F4EF"),false)
+                _box(self,Vector3(road_at+side*4.55,0.045,road_at+off),Vector3(0.42,0.05,1.45),Color("#F4F4EF"),false)
+            _box(self,Vector3(road_at,0.052,road_at+side*5.45),Vector3(10.2,0.055,0.22),Color("#F2C14E"),false)
+            _box(self,Vector3(road_at+side*5.45,0.052,road_at),Vector3(0.22,0.055,10.2),Color("#F2C14E"),false)
     for bx in range(-RADIUS,RADIUS):
         for bz in range(-RADIUS,RADIUS):
             var cx := float(bx)*BLOCK+20.0
