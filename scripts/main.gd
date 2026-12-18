@@ -1024,12 +1024,13 @@ func _mission_place_marker() -> void:
     # Display the checkpoint on the nearest periodic copy of the world so it
     # remains visible and reachable when the player is near a map seam.
     if is_instance_valid(player):
-        var dx := target.x - player.global_position.x
-        var dz := target.z - player.global_position.z
-        if dx > WORLD_HALF: target.x -= WORLD_SIZE
-        elif dx < -WORLD_HALF: target.x += WORLD_SIZE
-        if dz > WORLD_HALF: target.z -= WORLD_SIZE
-        elif dz < -WORLD_HALF: target.z += WORLD_SIZE
+        var dx: float = target.x - player.global_position.x
+        var dz: float = target.z - player.global_position.z
+        var world_half: float = WORLD_SIZE * 0.5
+        if dx > world_half: target.x -= WORLD_SIZE
+        elif dx < -world_half: target.x += WORLD_SIZE
+        if dz > world_half: target.z -= WORLD_SIZE
+        elif dz < -world_half: target.z += WORLD_SIZE
     checkpoint_marker.global_position = target + Vector3(0,1.6,0)
 
 func _mission_tick() -> void:
