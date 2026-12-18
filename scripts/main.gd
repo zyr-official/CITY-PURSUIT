@@ -498,67 +498,82 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
             _box(self,p+Vector3(-balcony_width*0.4+float(rail_i)*balcony_width*0.2,balcony_y+0.28,s.z/2.0+1.32),Vector3(0.07,0.55,0.07),Color(0.16,0.2,0.22),false)
 
 func _tree(p: Vector3) -> void:
-    # Faceted low-poly trees: chunky angular crowns, warm trunks and varied silhouettes.
+    # Layered low-poly foliage, visible roots and branching silhouettes.
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.22
-    trunk_mesh.bottom_radius = 0.34
-    trunk_mesh.height = 2.8
-    trunk_mesh.radial_segments = 5
+    trunk_mesh.top_radius = 0.18
+    trunk_mesh.bottom_radius = 0.39
+    trunk_mesh.height = 3.0
+    trunk_mesh.radial_segments = 6
     trunk.mesh = trunk_mesh
-    trunk.position = p+Vector3(0,1.4,0)
+    trunk.position = p+Vector3(0,1.5,0)
     var bark := StandardMaterial3D.new()
-    bark.albedo_color = Color(0.43,0.23,0.10)
+    bark.albedo_color = Color(0.38,0.21,0.11)
     bark.roughness = 1.0
     trunk.material_override = bark
     add_child(trunk)
-    var pine := rng.randf() > 0.55
+    # Four short flared roots break up the straight cylinder base.
+    for root_i in range(4):
+        var root_angle := TAU * float(root_i) / 4.0
+        var root := MeshInstance3D.new()
+        var root_mesh := CylinderMesh.new()
+        root_mesh.top_radius = 0.035
+        root_mesh.bottom_radius = 0.16
+        root_mesh.height = 0.9
+        root_mesh.radial_segments = 5
+        root.mesh = root_mesh
+        root.position = p + Vector3(cos(root_angle)*0.28,0.28,sin(root_angle)*0.28)
+        root.rotation.z = cos(root_angle) * -0.42
+        root.rotation.x = sin(root_angle) * 0.42
+        root.material_override = bark
+        add_child(root)
+    var pine := rng.randf() > 0.62
     if pine:
-        for layer in range(3):
+        for layer in range(4):
             var cone_node := MeshInstance3D.new()
             var cone := CylinderMesh.new()
             cone.top_radius = 0.0
-            cone.bottom_radius = 1.45-float(layer)*0.27
-            cone.height = 2.5
-            cone.radial_segments = 5
+            cone.bottom_radius = 1.5-float(layer)*0.25
+            cone.height = 2.25
+            cone.radial_segments = 6
             cone_node.mesh = cone
-            cone_node.position = p+Vector3(0,2.7+float(layer)*0.95,0)
+            cone_node.position = p+Vector3(0,2.55+float(layer)*0.78,0)
             var green := StandardMaterial3D.new()
-            green.albedo_color = [Color(0.20,0.42,0.12),Color(0.29,0.52,0.16),Color(0.15,0.34,0.12)][layer]
+            green.albedo_color = [Color(0.14,0.34,0.12),Color(0.20,0.43,0.14),Color(0.25,0.49,0.16),Color(0.12,0.29,0.11)][layer]
             green.roughness = 1.0
             cone_node.material_override = green
             add_child(cone_node)
     else:
-        # Visible angled limbs make broadleaf trees read as trees rather than stacked blobs.
-        for branch_i in range(4):
-            var angle := TAU * float(branch_i) / 4.0 + rng.randf_range(-0.18,0.18)
+        # A taller, uneven branch crown gives each broadleaf tree a less spherical outline.
+        for branch_i in range(5):
+            var angle := TAU * float(branch_i) / 5.0 + rng.randf_range(-0.22,0.22)
             var branch := MeshInstance3D.new()
             var branch_mesh := CylinderMesh.new()
-            branch_mesh.top_radius = 0.075
-            branch_mesh.bottom_radius = 0.14
-            branch_mesh.height = 1.75
-            branch_mesh.radial_segments = 5
+            branch_mesh.top_radius = 0.055
+            branch_mesh.bottom_radius = 0.15
+            branch_mesh.height = rng.randf_range(1.45,2.05)
+            branch_mesh.radial_segments = 6
             branch.mesh = branch_mesh
-            branch.position = p + Vector3(cos(angle)*0.58,2.55,sin(angle)*0.58)
-            branch.rotation.z = cos(angle) * -0.62
-            branch.rotation.x = sin(angle) * 0.62
-            var branch_mat := StandardMaterial3D.new()
-            branch_mat.albedo_color = Color(0.34,0.19,0.09)
-            branch.material_override = branch_mat
+            branch.position = p + Vector3(cos(angle)*0.62,2.55+rng.randf_range(-0.12,0.35),sin(angle)*0.62)
+            branch.rotation.z = cos(angle) * -0.7
+            branch.rotation.x = sin(angle) * 0.7
+            branch.material_override = bark
             add_child(branch)
-        var crown_colors := [Color(0.32,0.62,0.16),Color(0.42,0.70,0.19),Color(0.22,0.49,0.14),Color(0.53,0.73,0.25)]
-        for i in range(7):
+        var crown_colors := [Color(0.25,0.52,0.13),Color(0.36,0.63,0.16),Color(0.18,0.43,0.12),Color(0.48,0.67,0.20),Color(0.30,0.56,0.19)]
+        var crown_count := rng.randi_range(9,11)
+        var crown_width := rng.randf_range(1.05,1.35)
+        for i in range(crown_count):
             var crown := MeshInstance3D.new()
             var blob := SphereMesh.new()
-            blob.radial_segments = 6
-            blob.rings = 4
-            blob.radius = rng.randf_range(0.85,1.35)
-            blob.height = blob.radius*1.65
+            blob.radial_segments = 7
+            blob.rings = 5
+            blob.radius = rng.randf_range(0.78,1.22)
+            blob.height = blob.radius * rng.randf_range(1.35,1.75)
             crown.mesh = blob
-            crown.position = p+Vector3(rng.randf_range(-1.0,1.0),3.15+rng.randf_range(-0.25,1.05),rng.randf_range(-1.0,1.0))
-            crown.scale = Vector3(rng.randf_range(0.85,1.15),rng.randf_range(0.8,1.1),rng.randf_range(0.85,1.15))
+            crown.position = p+Vector3(rng.randf_range(-crown_width,crown_width),3.0+rng.randf_range(-0.25,1.35),rng.randf_range(-crown_width,crown_width))
+            crown.scale = Vector3(rng.randf_range(0.85,1.18),rng.randf_range(0.85,1.18),rng.randf_range(0.85,1.18))
             var leaves := StandardMaterial3D.new()
-            leaves.albedo_color = crown_colors[i%4]
+            leaves.albedo_color = crown_colors[rng.randi_range(0,crown_colors.size()-1)]
             leaves.roughness = 1.0
             crown.material_override = leaves
             add_child(crown)
@@ -569,8 +584,17 @@ func _lamp(p: Vector3) -> void:
     var mat:=StandardMaterial3D.new()
     mat.albedo_color=Color(1,0.75,0.38)
     mat.emission_enabled=true
-    mat.emission=Color(1,0.45,0.12)
+    mat.emission=Color(1,0.45,0.12) * 0.65
     _box_mat(self,p+Vector3(1.5,5.8,0),Vector3(0.5,0.16,0.4),mat)
+    var pool := OmniLight3D.new()
+    pool.name = "StreetLampGlow"
+    pool.position = p + Vector3(1.35,5.45,0)
+    pool.light_color = Color(1.0,0.69,0.39)
+    pool.light_energy = 0.0
+    pool.omni_range = 11.0
+    pool.shadow_enabled = false
+    pool.add_to_group("night_lights")
+    add_child(pool)
 
 
 
@@ -809,8 +833,8 @@ func _vehicles() -> void:
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
     police.target=player
-    var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5)]
-    for i in range(16):
+    var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5),Color(0.08,0.1,0.12),Color(0.9,0.88,0.78),Color(0.12,0.32,0.68)]
+    for i in range(24):
         var horizontal:=i%2==0
         var road:=float(rng.randi_range(-RADIUS,RADIUS))*BLOCK
         var lane:=rng.randf_range(-5.3,5.3)
@@ -1293,10 +1317,18 @@ func _pause_world(paused: bool) -> void:
 func _day_night(delta: float) -> void:
     day_clock = fposmod(day_clock + delta * 0.0022, TAU)
     var daylight := clampf(0.5 + sin(day_clock), 0.0, 1.0)
+    var night_factor := 1.0 - smoothstep(0.18, 0.62, daylight)
     if is_instance_valid(sun_light):
         sun_light.rotation_degrees = Vector3(-18.0 - daylight * 58.0, -28.0, 0.0)
         sun_light.light_energy = 0.12 + daylight * 1.18
         sun_light.light_color = Color(0.48,0.58,0.82).lerp(Color(1.0,0.88,0.7), daylight)
+    if is_instance_valid(world_environment):
+        world_environment.environment.ambient_light_energy = lerpf(0.32, 1.15, daylight)
+        world_environment.environment.fog_light_color = Color(0.055,0.075,0.13).lerp(Color(0.72,0.79,0.83), daylight)
     if sky_material != null:
         sky_material.sky_top_color = Color(0.008,0.016,0.045).lerp(Color(0.12,0.32,0.62), daylight)
         sky_material.sky_horizon_color = Color(0.045,0.055,0.1).lerp(Color(0.68,0.72,0.78), daylight)
+    # Lamps are real local lights, but remain off in daylight to save mobile GPU work.
+    for lamp_light in get_tree().get_nodes_in_group("night_lights"):
+        if lamp_light is OmniLight3D:
+            lamp_light.light_energy = 0.0 if night_factor < 0.08 else night_factor * 0.82
