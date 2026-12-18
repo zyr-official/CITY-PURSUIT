@@ -49,6 +49,29 @@ def sculpted_shell(length, width, mat):
     faces.extend([[k+5,k+4,k+3],[k+5,k+3,k+2],[k+5,k+2,k+1],[k+5,k+1,k]])
     return painted(trimesh.Trimesh(vertices=verts, faces=faces, process=True), mat)
 
+def quad_surface(points, mat):
+    """Create a thin, sloped automotive glass/body panel from a four-corner quad."""
+    verts = [list(p) for p in points]
+    mesh = trimesh.Trimesh(vertices=verts, faces=[[0,1,2],[0,2,3]], process=True)
+    return painted(mesh, mat)
+
+def cabin_shell(width, cab_len, cab_h, body_mat):
+    # A tapered fastback cabin: narrower roof, sloped A/C pillars and a lower beltline.
+    half = width * .355
+    zf, zr = -cab_len * .49, cab_len * .48
+    verts = [
+        [-half,1.00,zf-.12], [half,1.00,zf-.12],
+        [half*.82,cab_h,zf*.56], [-half*.82,cab_h,zf*.56],
+        [-half,1.00,zr+.10], [half,1.00,zr+.10],
+        [half*.82,cab_h,zr*.72], [-half*.82,cab_h,zr*.72],
+    ]
+    faces = [
+        [0,1,2,3], [4,7,6,5], [0,3,7,4], [1,5,6,2],
+        [3,2,6,7], [0,4,5,1]
+    ]
+    mesh = trimesh.Trimesh(vertices=verts, faces=faces, process=True)
+    return painted(mesh, body_mat)
+
 def build(filename, kind, color, accent, length, width):
     scene = trimesh.Scene()
     body = material(color,.32,.30); trim = material([25,30,38],.18,.43)
@@ -65,12 +88,26 @@ def build(filename, kind, color, accent, length, width):
     add("RearDeck", block([width*.76,.06,length*.20],[0,1.04,length*.36],body))
     cab_len = 1.75 if kind not in ("pickup","suv") else 1.95
     cab_h = 1.66 if kind not in ("pickup","suv") else 1.88
-    add("CabinRoof",block([width*.70,.14,cab_len*.62],[0,cab_h,0],body))
-    add("Windshield",block([width*.68,.48,.055],[0,1.39,-.80],glass))
-    add("RearGlass",block([width*.66,.42,.055],[0,1.37,.84],glass))
+    add("CabinShell",cabin_shell(width,cab_len,cab_h,body))
+    # Slanted front/rear glazing and tapered side glass follow the cabin silhouette.
+    half = width * .355
+    roof_half = half * .82
+    front_low = -cab_len*.49-.105
+    front_high = -cab_len*.49*.56
+    rear_low = cab_len*.48+.085
+    rear_high = cab_len*.48*.72
+    add("Windshield",quad_surface([
+        [-half*.94,1.045,front_low], [half*.94,1.045,front_low],
+        [roof_half*.96,cab_h-.035,front_high],[-roof_half*.96,cab_h-.035,front_high]],glass))
+    add("RearGlass",quad_surface([
+        [-half*.94,1.045,rear_low],[half*.94,1.045,rear_low],
+        [roof_half*.96,cab_h-.035,rear_high],[-roof_half*.96,cab_h-.035,rear_high]],glass))
     for side in (-1,1):
-        add("SideWindow_%s"%side,block([.035,.42,1.20],[side*width*.365,1.39,0],glass))
-        add("WindowPillar_%s"%side,block([.07,.62,.10],[side*width*.37,1.43,0],trim))
+        x0=side*half*1.012; x1=side*roof_half*1.012
+        add("SideWindow_%s"%side,quad_surface([
+            [x0,1.075,front_low+.12],[x0,1.075,rear_low-.12],
+            [x1,cab_h-.12,rear_high-.12],[x1,cab_h-.12,front_high+.12]],glass))
+        add("WindowPillar_%s"%side,block([.065,.10,.12],[side*width*.36,1.48,-.02],trim))
         add("Mirror_%s"%side,block([.16,.09,.22],[side*width*.52,1.35,-.67],body))
         add("SideSkirt_%s"%side,block([.10,.17,length*.48],[side*width*.48,.66,0],trim))
         for axle,z in (("F",-length*.30),("R",length*.30)):
