@@ -49,6 +49,12 @@ jobs:
           sed -i 's|keystore/debug_user="androiddebugkey"|keystore/debug_user="androiddebugkey"|' export_presets.cfg
           sed -i 's|keystore/debug_password="android"|keystore/debug_password="android"|' export_presets.cfg
 
+      - name: Generate detailed GLB vehicle assets
+        run: |
+          python3 -m pip install --disable-pip-version-check numpy trimesh
+          python3 tools/generate_vehicles.py
+          ls -lh assets/cars/*gt_r.glb assets/cars/vortex_x.glb assets/cars/ironclad_v8.glb assets/cars/trailhawk_4x4.glb assets/cars/night_runner.glb
+
       - name: Validate Godot project
         run: |
           set -o pipefail
