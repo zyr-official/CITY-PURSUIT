@@ -7,17 +7,18 @@ var hit_cooldown := 0.0
 var steering_visual := 0.0
 var wheel_nodes: Array[Node3D] = []
 
-func _ready() -> void:
-    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
-        var wheel := find_child(wheel_name, true, false) as Node3D
-        if wheel != null:
-            wheel_nodes.append(wheel)
 const MAX_SPEED := 39.0
 const BOOST_SPEED := 49.0
 const ACCEL := 19.0
 const BRAKE := 34.0
 const TURN := 1.9
 const GRIP := 7.5
+
+func _ready() -> void:
+    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+        var wheel := find_child(wheel_name, true, false) as Node3D
+        if wheel != null:
+            wheel_nodes.append(wheel)
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
