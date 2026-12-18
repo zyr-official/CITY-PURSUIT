@@ -304,6 +304,7 @@ func _vehicles() -> void:
     engine_audio.set_script(load("res://scripts/engine_audio.gd"))
     engine_audio.set("target", player)
     player.add_child(engine_audio)
+    _add_player_headlights(player)
     police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
@@ -352,6 +353,19 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
         _box(c, Vector3(0, 0.55, 0), Vector3(1.9, 0.58, 4.0), col, false)
         _box(c, Vector3(0, 1.0, -0.2), Vector3(1.5, 0.65, 2.0), Color(0.04, 0.08, 0.12), false)
 
+    var headlamp_mat := StandardMaterial3D.new()
+    headlamp_mat.albedo_color = Color(0.92,0.96,1.0)
+    headlamp_mat.emission_enabled = true
+    headlamp_mat.emission = Color(0.75,0.86,1.0) * 1.5
+    var tail_mat := StandardMaterial3D.new()
+    tail_mat.albedo_color = Color(0.9,0.025,0.012)
+    tail_mat.emission_enabled = true
+    tail_mat.emission = Color(0.8,0.008,0.003) * 0.8
+    _box_mat(c,Vector3(-0.66,0.78,-2.16),Vector3(0.38,0.16,0.08),headlamp_mat)
+    _box_mat(c,Vector3(0.66,0.78,-2.16),Vector3(0.38,0.16,0.08),headlamp_mat)
+    _box_mat(c,Vector3(-0.66,0.76,2.16),Vector3(0.34,0.15,0.08),tail_mat)
+    _box_mat(c,Vector3(0.66,0.76,2.16),Vector3(0.34,0.15,0.08),tail_mat)
+
     if cop:
         var base_mat := StandardMaterial3D.new()
         base_mat.albedo_color = Color(0.025, 0.03, 0.04)
@@ -374,6 +388,19 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
 
     add_child(c)
     return c
+
+
+func _add_player_headlights(vehicle: Node3D) -> void:
+    for side in [-1.0,1.0]:
+        var lamp := SpotLight3D.new()
+        lamp.position = Vector3(side * 0.66,0.88,-1.85)
+        lamp.rotation.x = deg_to_rad(-7.0)
+        lamp.light_color = Color(0.78,0.86,1.0)
+        lamp.light_energy = 1.35
+        lamp.spot_range = 34.0
+        lamp.spot_angle = 27.0
+        lamp.shadow_enabled = false
+        vehicle.add_child(lamp)
 
 func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D:
     var root: Node3D
