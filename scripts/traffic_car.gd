@@ -8,6 +8,7 @@ var obstacle_check_timer := 0.0
 var obstacle_speed_factor := 1.0
 var intersection_cooldown := 0.0
 var traffic_rng := RandomNumberGenerator.new()
+var panic_timer := 0.0
 const WORLD_HALF := 200.0
 const WORLD_SIZE := 400.0
 
@@ -23,6 +24,7 @@ func _physics_process(delta: float) -> void:
     if travel_direction.length_squared() < 0.5:
         travel_direction = Vector3(0, 0, -1)
     intersection_cooldown = maxf(0.0, intersection_cooldown - delta)
+    panic_timer = maxf(0.0, panic_timer - delta)
     _consider_intersection_turn()
     look_at(global_position + travel_direction, Vector3.UP)
     obstacle_check_timer -= delta
@@ -39,10 +41,23 @@ func _physics_process(delta: float) -> void:
             var hit_distance := ray_from.distance_to(obstacle.position)
             obstacle_speed_factor = clampf((hit_distance - 2.2) / 7.8, 0.0, 1.0)
     var desired_speed := cruise_speed * obstacle_speed_factor
+    if panic_timer > 0.0:
+        desired_speed = minf(desired_speed, cruise_speed * 0.62)
     moving_speed = move_toward(moving_speed,desired_speed,12.0 * delta)
     velocity = travel_direction.normalized() * moving_speed
     velocity.y = -0.5
     move_and_slide()
+    for collision_index in range(get_slide_collision_count()):
+        var hit := get_slide_collision(collision_index)
+        var other := hit.get_collider()
+        if other is Node3D and other.is_in_group("player_vehicle"):
+            var escape_direction := global_position - (other as Node3D).global_position
+            escape_direction.y = 0.0
+            if escape_direction.length_squared() > 0.01:
+                travel_direction = escape_direction.normalized()
+                panic_timer = 1.8
+                intersection_cooldown = 2.4
+            break
     for wheel in wheel_nodes:
         wheel.rotate_x(-moving_speed * delta / 0.37)
     var p := global_position
