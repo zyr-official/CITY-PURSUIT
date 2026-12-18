@@ -13,6 +13,9 @@ var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_clock := 0.0
 var siren_audio: AudioStreamPlayer3D
+var police_wheels: Array[Node3D] = []
+var obstacle_timer := 0.0
+var obstacle_factor := 1.0
 var siren_phase := 0.0
 var siren_sample_rate := 22050.0
 var pursuit_mode := "interceptor"
@@ -40,6 +43,10 @@ func _ready() -> void:
     nav=shared_nav
     nav_ready=true
     flank_sign=-1.0 if randi()%2==0 else 1.0
+    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+        var wheel := find_child(wheel_name, true, false) as Node3D
+        if wheel != null:
+            police_wheels.append(wheel)
     red_light=_make_beacon(Vector3(-0.42,1.8,0.0),Color(1.0,0.025,0.01))
     blue_light=_make_beacon(Vector3(0.42,1.8,0.0),Color(0.02,0.2,1.0))
     siren_audio=AudioStreamPlayer3D.new()
@@ -90,10 +97,26 @@ func _physics_process(delta: float) -> void:
         return
     var desired := atan2(-to_goal.x, -to_goal.z)
     rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
+    obstacle_timer -= delta
+    if obstacle_timer <= 0.0:
+        obstacle_timer = 0.18
+        var ray_start := global_position + Vector3.UP * 0.7
+        var ray_end := ray_start - global_transform.basis.z * 8.5
+        var obstacle_query := PhysicsRayQueryParameters3D.create(ray_start, ray_end)
+        obstacle_query.exclude = [get_rid()]
+        obstacle_query.collide_with_areas = false
+        var obstacle_hit := get_world_3d().direct_space_state.intersect_ray(obstacle_query)
+        obstacle_factor = 1.0
+        if not obstacle_hit.is_empty():
+            var obstacle_distance := ray_start.distance_to(obstacle_hit.position)
+            obstacle_factor = clampf((obstacle_distance - 2.0) / 6.5, 0.22, 1.0)
     var gap := _wrapped_distance(global_position, target.global_position)
     var tactical_bonus := 4.0 if pursuit_mode == "interceptor" else 0.0
-    var speed := clampf(chase_speed + gap * 0.035 + tactical_bonus, 23.0, 42.0)
+    var speed := clampf(chase_speed + gap * 0.035 + tactical_bonus, 23.0, 42.0) * obstacle_factor
     velocity = -global_transform.basis.z * speed
+    for wheel in police_wheels:
+        if is_instance_valid(wheel):
+            wheel.rotate_x(-speed * delta / 0.37)
     velocity.y -= 20.0 * delta
     move_and_slide()
     if is_on_floor():
