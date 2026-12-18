@@ -700,6 +700,7 @@ func _toy_landmarks() -> void:
 func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb","res://scripts/car.gd")
     player.name="PlayerCar"
+    player.call("enable_player_effects")
     player.set("handling_profile", "sport")
     var engine_audio := AudioStreamPlayer3D.new()
     engine_audio.name = "EngineAudio"
