@@ -49,6 +49,11 @@ jobs:
           sed -i 's|keystore/debug_user="androiddebugkey"|keystore/debug_user="androiddebugkey"|' export_presets.cfg
           sed -i 's|keystore/debug_password="android"|keystore/debug_password="android"|' export_presets.cfg
 
+      - name: Set up Python for GLB generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Generate detailed GLB vehicle assets
         run: |
           python3 -m pip install --disable-pip-version-check numpy trimesh
