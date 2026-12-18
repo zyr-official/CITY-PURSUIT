@@ -8,6 +8,9 @@ var steering_visual := 0.0
 var max_speed_bonus := 0.0
 var acceleration_bonus := 0.0
 var wheel_nodes: Array[Node3D] = []
+var vehicle_visual: Node3D
+var visual_roll := 0.0
+var visual_pitch := 0.0
 
 const MAX_SPEED := 39.0
 const BOOST_SPEED := 49.0
@@ -17,6 +20,7 @@ const TURN := 1.9
 const GRIP := 7.5
 
 func _ready() -> void:
+    vehicle_visual = get_node_or_null("VehicleVisual") as Node3D
     for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
         var wheel := find_child(wheel_name, true, false) as Node3D
         if wheel != null:
@@ -52,6 +56,11 @@ func _physics_process(delta: float) -> void:
         current_speed = move_toward(current_speed, current_speed * 0.82, 5.0 * delta)
     rotation.y -= steer * turn_power * delta
     steering_visual = lerpf(steering_visual, steer, delta * 8.0)
+    visual_roll = lerpf(visual_roll, -steer * clampf(absf(current_speed) / 22.0,0.0,1.0) * 0.075, delta * 4.5)
+    visual_pitch = lerpf(visual_pitch, -throttle * 0.018 + braking * 0.025, delta * 3.5)
+    if is_instance_valid(vehicle_visual):
+        vehicle_visual.rotation.z = visual_roll
+        vehicle_visual.rotation.x = visual_pitch
     for wheel in wheel_nodes:
         wheel.rotate_x(-current_speed * delta / 0.37)
 
