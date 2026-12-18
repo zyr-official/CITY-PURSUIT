@@ -92,6 +92,39 @@ static func build(model_id: String) -> Node3D:
                 spoke_node.material_override = accent_mat
                 wheel.add_child(spoke_node)
 
+    # Extra body surfacing: sculpted fenders, hood shoulders, door seams,
+    # glass pillars and front/rear fascia details make each silhouette read as a car.
+    for side in [-1.0, 1.0]:
+        for axle_z in [-1.38, 1.38]:
+            var flare := MeshInstance3D.new()
+            flare.name = "SculptedWheelFlare"
+            var flare_mesh := SphereMesh.new()
+            flare_mesh.radius = 0.53 if not is_truck else 0.61
+            flare_mesh.height = 0.34
+            flare_mesh.radial_segments = 12
+            flare_mesh.rings = 6
+            flare.mesh = flare_mesh
+            flare.scale = Vector3(0.34, 1.0, 1.0)
+            flare.position = Vector3(side * (0.99 if not is_wide else 1.09), 0.72, axle_z)
+            flare.material_override = body_mat
+            root.add_child(flare)
+        _box(root, "DoorLowerSculpt", Vector3(0.045, 0.25, 1.18), Vector3(side * (0.985 if not is_wide else 1.095), 0.82, 0.32), body_mat)
+        _box(root, "WindowPillarFront", Vector3(0.075, 0.72, 0.09), Vector3(side * (cabin_width * 0.49), 1.53 if not is_truck else 1.66, -0.73), dark_mat)
+        _box(root, "WindowPillarRear", Vector3(0.075, 0.68, 0.09), Vector3(side * (cabin_width * 0.49), 1.52 if not is_truck else 1.65, 0.78), dark_mat)
+        _box(root, "MirrorIndicator", Vector3(0.045, 0.045, 0.12), Vector3(side * 1.145, 1.39, -0.57), lamp_mat)
+        _box(root, "FrontAirIntake", Vector3(0.34, 0.12, 0.055), Vector3(side * 0.72, 0.67, -2.205), dark_mat)
+        _box(root, "RearReflector", Vector3(0.22, 0.045, 0.04), Vector3(side * 0.82, 0.72, 2.19), red_mat)
+
+    _box(root, "HoodShoulderL", Vector3(0.12, 0.07, 1.18), Vector3(-0.77, 1.285, -1.32), accent_mat if is_muscle else body_mat)
+    _box(root, "HoodShoulderR", Vector3(0.12, 0.07, 1.18), Vector3(0.77, 1.285, -1.32), accent_mat if is_muscle else body_mat)
+    _box(root, "FrontGrilleBar", Vector3(0.72, 0.045, 0.06), Vector3(0, 0.99, -2.225), metal_mat)
+    _box(root, "RearDiffuserLip", Vector3(1.48, 0.08, 0.22), Vector3(0, 0.48, 2.22), dark_mat)
+    _box(root, "RoofAntenna", Vector3(0.035, 0.18, 0.035), Vector3(0.42, 1.91 if not is_truck else 2.18, 0.54), dark_mat)
+
+    # Side skirts and lower front/rear lips are deliberately layered, not flat decals.
+    _box(root, "FrontLowerLip", Vector3(1.72, 0.09, 0.18), Vector3(0, 0.49, -2.25), accent_mat)
+    _box(root, "RearLowerLip", Vector3(1.62, 0.08, 0.16), Vector3(0, 0.49, 2.22), accent_mat)
+
     if model_id == "apex_gt":
         _box(root, "RearWing", Vector3(2.0, 0.09, 0.34), Vector3(0, 1.53, 1.85), accent_mat)
         for side in [-1.0, 1.0]:
