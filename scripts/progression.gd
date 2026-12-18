@@ -32,6 +32,7 @@ func setup(game_node: Node, player_node: CharacterBody3D, hud: CanvasLayer) -> v
     player = player_node
     _load_save()
     game.cash = maxi(game.cash, int(_config_value("profile", "cash", 0)))
+    game.mission_index = clampi(int(_config_value("progress", "mission_index", 0)), 0, 5)
     selected = clampi(selected, 0, VEHICLES.size() - 1)
     if not owned.has(selected):
         selected = 0
@@ -246,4 +247,5 @@ func _save() -> void:
     cfg.set_value("garage", "selected", selected)
     cfg.set_value("upgrades", "speed", speed_level)
     cfg.set_value("upgrades", "acceleration", accel_level)
+    cfg.set_value("progress", "mission_index", int(game.mission_index))
     cfg.save(SAVE_PATH)
