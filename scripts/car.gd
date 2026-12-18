@@ -275,7 +275,7 @@ func _physics_process(delta: float) -> void:
         var left_impact := local_impact.x < 0.0
         var damaged_wheel := 0 if front_impact and left_impact else 1 if front_impact else 2 if left_impact else 3
         wheel_health[damaged_wheel] = maxf(0.0, float(wheel_health[damaged_wheel]) - damage * 2.4)
-        _detach_impact_panel()
+        _detach_impact_panel(impact_point)
         _spawn_impact_sparks(impact_point, impact_normal)
         hit_cooldown = 0.72
         damage_level = mini(4, damage_level + 1)
@@ -365,15 +365,15 @@ func _create_damage_panels() -> void:
         detachable_panels[key] = panel
         detached_parts[key] = false
 
-func _detach_impact_panel() -> void:
+func _detach_impact_panel(world_impact_point: Vector3) -> void:
+    # Select the body panel closest to the actual collision point, rather
+    # than guessing from the car's current travel direction.
+    var local_impact := to_local(world_impact_point)
     var key := "front"
-    var forward := -global_transform.basis.z
-    var right := global_transform.basis.x
-    var speed_dir := velocity.normalized()
-    if absf(speed_dir.dot(right)) > absf(speed_dir.dot(forward)):
-        key = "right" if speed_dir.dot(right) < 0.0 else "left"
-    elif speed_dir.dot(forward) < 0.0:
-        key = "rear"
+    if absf(local_impact.z) > absf(local_impact.x):
+        key = "rear" if local_impact.z > 0.0 else "front"
+    else:
+        key = "right" if local_impact.x > 0.0 else "left"
     if bool(detached_parts.get(key, false)):
         for candidate in ["front","rear","left","right"]:
             if not bool(detached_parts.get(candidate, false)):
