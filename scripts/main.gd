@@ -34,6 +34,7 @@ func _ready() -> void:
     _input_setup()
     _environment()
     _city()
+    _street_details()
     _vehicles()
     _mission_setup()
     _camera()
@@ -193,6 +194,54 @@ func _city() -> void:
             _lamp(Vector3(x-11.5,0,z-17))
             _tree(Vector3(x+12,0,z+30))
 
+
+func _street_details() -> void:
+    var sidewalk_mat := Color(0.25,0.28,0.3)
+    var lane_mat := Color(0.82,0.85,0.84,0.82)
+    # Raised sidewalks and broken lane dividers make the road layout read clearly.
+    for i in range(-RADIUS,RADIUS+1):
+        var road_pos := float(i) * BLOCK
+        for side in [-1.0,1.0]:
+            _box(self,Vector3(road_pos + side * 11.4,0.015,0),Vector3(2.2,0.12,560),sidewalk_mat,false)
+            _box(self,Vector3(0,0.015,road_pos + side * 11.4),Vector3(560,0.12,2.2),sidewalk_mat,false)
+            for segment in range(-27,28):
+                var along := float(segment) * 10.0 + 5.0
+                if absf(fposmod(along + 35.0, BLOCK) - 35.0) < 11.0:
+                    continue
+                _box(self,Vector3(road_pos + side * 4.25,0.035,along),Vector3(0.13,0.025,4.0),lane_mat,false)
+                _box(self,Vector3(along,0.035,road_pos + side * 4.25),Vector3(4.0,0.025,0.13),lane_mat,false)
+    # Signal heads at selected junction corners; emissive lenses remain readable at night.
+    for ix in range(-RADIUS,RADIUS+1):
+        for iz in range(-RADIUS,RADIUS+1):
+            var cx := float(ix) * BLOCK
+            var cz := float(iz) * BLOCK
+            for corner in [Vector2(-1,-1),Vector2(1,1)]:
+                var pole := Vector3(cx + corner.x * 9.3,0,cz + corner.y * 9.3)
+                _box(self,pole + Vector3(0,2.7,0),Vector3(0.16,5.4,0.16),Color(0.09,0.11,0.13),false)
+                _box(self,pole + Vector3(0,5.25,0),Vector3(0.62,1.35,0.42),Color(0.025,0.03,0.04),false)
+                var red := StandardMaterial3D.new()
+                red.albedo_color = Color(0.9,0.035,0.02)
+                red.emission_enabled = true
+                red.emission = Color(0.8,0.012,0.004) * 1.3
+                var green := StandardMaterial3D.new()
+                green.albedo_color = Color(0.02,0.75,0.16)
+                green.emission_enabled = true
+                green.emission = Color(0.01,0.5,0.06) * 1.1
+                _box_mat(self,pole + Vector3(0,5.62,0.23),Vector3(0.25,0.25,0.035),red)
+                _box_mat(self,pole + Vector3(0,4.88,0.23),Vector3(0.25,0.25,0.035),green)
+    # A small number of real, shadowless point lights gives night streets local pools of light.
+    for i in range(-RADIUS,RADIUS+1):
+        for j in range(-RADIUS,RADIUS+1):
+            if (i + j) % 2 != 0:
+                continue
+            var glow := OmniLight3D.new()
+            glow.position = Vector3(float(i)*BLOCK + 13.0,5.4,float(j)*BLOCK + 18.0)
+            glow.light_color = Color(1.0,0.72,0.43)
+            glow.light_energy = 0.65
+            glow.omni_range = 13.0
+            glow.shadow_enabled = false
+            add_child(glow)
+
 func _tree(p: Vector3) -> void:
     _box(self,p+Vector3(0,1.2,0),Vector3(0.4,2.4,0.4),Color(0.22,0.13,0.08),false)
     var crown := MeshInstance3D.new()
@@ -204,6 +253,19 @@ func _tree(p: Vector3) -> void:
     mat.albedo_color=Color(0.07,rng.randf_range(0.18,0.3),0.12)
     crown.material_override=mat
     add_child(crown)
+    for layer in range(2):
+        var foliage := MeshInstance3D.new()
+        var cone := CylinderMesh.new()
+        cone.top_radius = 0.0
+        cone.bottom_radius = 1.25 - float(layer) * 0.25
+        cone.height = 2.0
+        foliage.mesh = cone
+        foliage.position = p + Vector3(0,2.5 + float(layer)*0.85,0)
+        var leaf_mat := StandardMaterial3D.new()
+        leaf_mat.albedo_color = Color(0.035,0.16 + rng.randf_range(0.0,0.08),0.075)
+        leaf_mat.roughness = 1.0
+        foliage.material_override = leaf_mat
+        add_child(foliage)
 
 func _lamp(p: Vector3) -> void:
     _box(self,p+Vector3(0,3,0),Vector3(0.16,6,0.16),Color(0.07,0.09,0.12),false)
