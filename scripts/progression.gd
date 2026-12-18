@@ -10,7 +10,7 @@ const VEHICLES := [
     {"name":"BOMBOM GT","file":"street_hatchback_bombom.glb","price":3600,"description":"Aggressive GT hatchback"}
 ]
 
-var game: Node
+var game: Variant
 var player: CharacterBody3D
 var owned: Array[int] = [0]
 var selected := 0
@@ -50,6 +50,7 @@ func _build_garage(hud: CanvasLayer) -> void:
     panel = PanelContainer.new()
     panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
     panel.position = Vector2(-205, -170)
+    panel.size = Vector2(410, 340)
     panel.size = Vector2(410, 340)
     panel.visible = false
     hud.add_child(panel)
