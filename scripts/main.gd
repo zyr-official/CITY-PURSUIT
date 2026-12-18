@@ -221,7 +221,7 @@ func _vehicles() -> void:
     var engine_audio := AudioStreamPlayer3D.new()
     engine_audio.name = "EngineAudio"
     engine_audio.set_script(load("res://scripts/engine_audio.gd"))
-    engine_audio.target = player
+    engine_audio.set("target", player)
     player.add_child(engine_audio)
     police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
     police.name="PoliceCar"
