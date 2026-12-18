@@ -47,16 +47,16 @@ func _ready() -> void:
     smoke_particles.amount = 24
     smoke_particles.lifetime = 1.25
     smoke_particles.emitting = false
-    var smoke_process := ParticleProcessMaterial.new()
-    smoke_process.direction = Vector3(0.0, 1.0, 0.0)
-    smoke_process.spread = 32.0
-    smoke_process.initial_velocity_min = 0.7
-    smoke_process.initial_velocity_max = 2.0
-    smoke_process.gravity = Vector3(0.0, 1.1, 0.0)
-    smoke_process.scale_min = 0.12
-    smoke_process.scale_max = 0.3
-    smoke_process.color = Color(0.19, 0.2, 0.21, 0.58)
-    smoke_particles.process_material = smoke_process
+    # CPUParticles3D exposes simulation properties directly; it does not
+    # accept a ParticleProcessMaterial (that resource belongs to GPUParticles3D).
+    smoke_particles.direction = Vector3(0.0, 1.0, 0.0)
+    smoke_particles.spread = 32.0
+    smoke_particles.initial_velocity_min = 0.7
+    smoke_particles.initial_velocity_max = 2.0
+    smoke_particles.gravity = Vector3(0.0, 1.1, 0.0)
+    smoke_particles.scale_amount_min = 0.12
+    smoke_particles.scale_amount_max = 0.3
+    smoke_particles.color = Color(0.19, 0.2, 0.21, 0.58)
     var smoke_mesh := SphereMesh.new()
     smoke_mesh.radius = 0.16
     smoke_mesh.height = 0.32
