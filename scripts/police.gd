@@ -18,26 +18,26 @@ var siren_sample_rate := 22050.0
 var pursuit_mode := "interceptor"
 var tactical_timer := 0.0
 var flank_sign := 1.0
-const WORLD_HALF := 280.0
-const WORLD_SIZE := 560.0
+const WORLD_HALF := 200.0
+const WORLD_SIZE := 400.0
 
 func _ready() -> void:
     # All patrol units share one immutable road grid instead of allocating
-    # and filling a 113x113 AStar map for every backup vehicle.
+    # and filling a 81x81 AStar map for every backup vehicle.
     if shared_nav == null:
         shared_nav = AStarGrid2D.new()
-        shared_nav.region = Rect2i(0, 0, 113, 113)
+        shared_nav.region = Rect2i(0, 0, 81, 81)
         shared_nav.cell_size = Vector2(5, 5)
-        shared_nav.offset = Vector2(-280, -280)
+        shared_nav.offset = Vector2(-200, -200)
         shared_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
         shared_nav.update()
-        for x in range(113):
+        for x in range(81):
             for z in range(113):
-                var wx := float(x) * 5.0 - 280.0
-                var wz := float(z) * 5.0 - 280.0
-                var dx := absf(wx - roundf(wx / 70.0) * 70.0)
-                var dz := absf(wz - roundf(wz / 70.0) * 70.0)
-                if dx > 10.0 and dz > 10.0:
+                var wx := float(x) * 5.0 - 200.0
+                var wz := float(z) * 5.0 - 200.0
+                var dx := absf(wx - roundf(wx / 40.0) * 70.0)
+                var dz := absf(wz - roundf(wz / 40.0) * 70.0)
+                if dx > 6.0 and dz > 6.0:
                     shared_nav.set_point_solid(Vector2i(x, z), true)
     nav = shared_nav
     nav_ready = true
@@ -137,18 +137,18 @@ func _refresh_path_to(goal: Vector3) -> void:
     path_points.clear()
     path_index = 0
     for id in ids:
-        path_points.append(Vector2(float(id.x) * 5.0 - 280.0, float(id.y) * 5.0 - 280.0))
+        path_points.append(Vector2(float(id.x) * 5.0 - 200.0, float(id.y) * 5.0 - 200.0))
 
 func _nearest_road_id(pos: Vector3) -> Vector2i:
-    var x := clampi(roundi((pos.x + 280.0) / 5.0), 0, 112)
-    var z := clampi(roundi((pos.z + 280.0) / 5.0), 0, 112)
+    var x := clampi(roundi((pos.x + 200.0) / 5.0), 0, 80)
+    var z := clampi(roundi((pos.z + 200.0) / 5.0), 0, 112)
     var wx := float(x) * 5.0 - 280.0
     var wz := float(z) * 5.0 - 280.0
     var dx := absf(wx - roundf(wx / 70.0) * 70.0)
     var dz := absf(wz - roundf(wz / 70.0) * 70.0)
-    if dx > 8.0:
-        x = clampi(roundi((roundf(wx / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
-    if dz > 8.0:
+    if dx > 6.0:
+        x = clampi(roundi((roundf(wx / 70.0) * 70.0 + 200.0) / 5.0), 0, 112)
+    if dz > 6.0:
         z = clampi(roundi((roundf(wz / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
     return Vector2i(x, z)
 
