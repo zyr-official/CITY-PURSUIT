@@ -14,6 +14,8 @@ var blue_light: OmniLight3D
 var siren_clock := 0.0
 var siren_audio: AudioStreamPlayer3D
 var police_wheels: Array[Node3D] = []
+var police_wheel_base_yaws: Array[float] = []
+var police_steering_visual := 0.0
 var obstacle_timer := 0.0
 var obstacle_factor := 1.0
 var siren_phase := 0.0
@@ -47,6 +49,7 @@ func _ready() -> void:
         var wheel := find_child(wheel_name, true, false) as Node3D
         if wheel != null:
             police_wheels.append(wheel)
+            police_wheel_base_yaws.append(wheel.rotation.y)
     red_light=_make_beacon(Vector3(-0.42,1.8,0.0),Color(1.0,0.025,0.01))
     blue_light=_make_beacon(Vector3(0.42,1.8,0.0),Color(0.02,0.2,1.0))
     siren_audio=AudioStreamPlayer3D.new()
@@ -97,6 +100,8 @@ func _physics_process(delta: float) -> void:
         return
     var desired := atan2(-to_goal.x, -to_goal.z)
     rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
+    var heading_error := wrapf(desired - rotation.y, -PI, PI)
+    police_steering_visual = lerpf(police_steering_visual, clampf(heading_error * 1.8, -0.48, 0.48), delta * 7.0)
     obstacle_timer -= delta
     if obstacle_timer <= 0.0:
         obstacle_timer = 0.18
@@ -114,9 +119,12 @@ func _physics_process(delta: float) -> void:
     var tactical_bonus := 4.0 if pursuit_mode == "interceptor" else 0.0
     var speed := clampf(chase_speed + gap * 0.035 + tactical_bonus, 23.0, 42.0) * obstacle_factor
     velocity = -global_transform.basis.z * speed
-    for wheel in police_wheels:
+    for i in range(police_wheels.size()):
+        var wheel := police_wheels[i]
         if is_instance_valid(wheel):
             wheel.rotate_x(-speed * delta / 0.37)
+            if i < 2 and i < police_wheel_base_yaws.size():
+                wheel.rotation.y = police_wheel_base_yaws[i] + police_steering_visual
     velocity.y -= 20.0 * delta
     move_and_slide()
     if is_on_floor():
