@@ -38,7 +38,7 @@ func _process(delta: float) -> void:
     speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
-    var d := player.global_position.distance_to(police.global_position)
+    var d: float = player.global_position.distance_to(police.global_position)
     police_label.text = "POLICE %dm" % int(d)
     var stars := 1
     if d < 38.0: stars = 2
