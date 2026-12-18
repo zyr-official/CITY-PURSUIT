@@ -470,7 +470,7 @@ func _toy_landmarks() -> void:
     ramp_a.rotation.x=deg_to_rad(-10)
     var ramp_b := _box(self,Vector3(120,3,18),Vector3(10,0.7,34),deck,true)
     ramp_b.rotation.x=deg_to_rad(10)
-    for center in [Vector3(-80,0,80),Vector3(80,0,-80)]:
+    for center in [Vector3(-60,0,60),Vector3(60,0,-60)]:
         var plaza := MeshInstance3D.new()
         var disc := CylinderMesh.new()
         disc.top_radius=18
@@ -494,6 +494,12 @@ func _toy_landmarks() -> void:
             add_child(tier)
     _box(self,Vector3(158,0.08,158),Vector3(30,0.16,24),Color("#596273"),true)
     for i in range(6): _box(self,Vector3(146+float(i)*4.8,0.18,158),Vector3(0.14,0.04,19),Color("#F4F4EF"),false)
+    # Repair and refuel bay retained at the service location.
+    _box(self,Vector3(-185,0.08,175),Vector3(25,0.16,20),Color("#8E95A3"),true)
+    _box(self,Vector3(-185,3.8,179),Vector3(25,0.35,9),Color("#3E6E73"),false)
+    for x in [-195.0,-185.0,-175.0]:
+        _box(self,Vector3(x,1.9,179),Vector3(0.35,3.8,0.35),Color("#596273"),true)
+    _box(self,Vector3(-185,4.05,179),Vector3(21,0.12,6),Color("#F2C14E"),false)
 
 func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
