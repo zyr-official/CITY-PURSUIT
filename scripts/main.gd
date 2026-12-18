@@ -81,32 +81,64 @@ func _add_key(action: String, key: Key) -> void:
 func _build_world() -> void:
     var world := WorldEnvironment.new()
     var env := Environment.new()
-    env.background_mode = Environment.BG_COLOR
-    env.background_color = Color(0.42, 0.62, 0.82)
+    env.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.08, 0.18, 0.34)
+    sky_material.sky_horizon_color = Color(0.55, 0.68, 0.78)
+    sky_material.ground_bottom_color = Color(0.07, 0.09, 0.1)
+    sky_material.ground_horizon_color = Color(0.35, 0.4, 0.42)
+    sky.sky_material = sky_material
+    env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.62, 0.7, 0.82)
-    env.ambient_light_energy = 0.8
+    env.ambient_light_color = Color(0.55, 0.64, 0.78)
+    env.ambient_light_energy = 0.9
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.05
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.48, 0.58, 0.68)
+    env.fog_density = 0.0018
+    env.glow_enabled = true
+    env.glow_intensity = 0.35
     world.environment = env
     add_child(world)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -30, 0)
-    sun.light_energy = 1.1
+    sun.light_energy = 1.25
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 90.0
     add_child(sun)
-    _add_box(self, Vector3(0, -0.65, -500), Vector3(180, 1, 1200), Color(0.12, 0.3, 0.15), true)
+    _add_box(self, Vector3(0, -0.65, -500), Vector3(180, 1, 1200), Color(0.10, 0.18, 0.14), true)
+    _add_box(self, Vector3(0, -0.12, -500), Vector3(15.5, 0.18, 1200), Color(0.24, 0.25, 0.27), false)
+    _add_box(self, Vector3(0, -0.025, -500), Vector3(13, 0.12, 1200), Color(0.055, 0.065, 0.08), false)
+    for side in [-1.0, 1.0]:
+        _add_box(self, Vector3(side * 7.15, 0.0, -500), Vector3(0.18, 0.08, 1200), Color(0.92, 0.82, 0.52), false)
 
 func _build_city() -> void:
-    _add_box(self, Vector3(0, -0.05, -500), Vector3(13, 0.12, 1200), Color(0.12, 0.13, 0.15), false)
-    _add_box(self, Vector3(0, 0.02, -500), Vector3(0.14, 0.03, 1200), Color(0.95, 0.82, 0.25), false)
+    _add_box(self, Vector3(0, 0.02, -500), Vector3(0.14, 0.03, 1200), Color(0.95, 0.76, 0.28), false)
     for z in range(-1090, 90, 12):
         _add_box(self, Vector3(-3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
         _add_box(self, Vector3(3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
     for x in [-22, -15, 15, 22]:
         for z in range(-1080, 80, 40):
-            var h := randf_range(7.0, 20.0)
-            var w := randf_range(7.0, 11.0)
-            var d := randf_range(9.0, 15.0)
-            var tint := Color(randf_range(0.22, 0.42), randf_range(0.25, 0.42), randf_range(0.32, 0.5))
+            var h := randf_range(9.0, 23.0)
+            var w := randf_range(7.0, 10.0)
+            var d := randf_range(10.0, 15.0)
+            var tint := Color(randf_range(0.12, 0.24), randf_range(0.16, 0.28), randf_range(0.22, 0.36))
             _add_box(self, Vector3(x, h * 0.5 - 0.1, z), Vector3(w, h, d), tint, true)
+            var face_x: float = x + (w * 0.5 + 0.035) if x < 0 else x - (w * 0.5 + 0.035)
+            for floor_index in range(1, int(h / 3.2)):
+                for window_index in range(3):
+                    var wz := z - d * 0.32 + float(window_index) * d * 0.32
+                    var window_color := Color(0.18, 0.58, 0.78) if randf() > 0.22 else Color(0.95, 0.68, 0.28)
+                    _add_box(self, Vector3(face_x, float(floor_index) * 3.0, wz), Vector3(0.045, 1.15, 1.35), window_color, false)
+            _add_box(self, Vector3(x, h - 0.05, z), Vector3(w + 0.35, 0.18, d + 0.35), Color(0.28, 0.32, 0.38), false)
+    for z in range(-1060, 70, 56):
+        for side in [-1.0, 1.0]:
+            var lamp_x := side * 7.8
+            _add_box(self, Vector3(lamp_x, 2.8, z), Vector3(0.12, 5.6, 0.12), Color(0.12, 0.14, 0.17), false)
+            _add_box(self, Vector3(lamp_x - side * 0.65, 5.55, z), Vector3(1.35, 0.12, 0.12), Color(0.12, 0.14, 0.17), false)
+            _add_box(self, Vector3(lamp_x - side * 1.2, 5.48, z), Vector3(0.38, 0.16, 0.34), Color(1.0, 0.82, 0.52), false)
 
 func _build_traffic() -> void:
     var lanes := [-2.5, 2.5]
@@ -151,26 +183,49 @@ func _build_car(pos: Vector3, color: Color, is_police: bool) -> CharacterBody3D:
     collider.shape = shape
     car.add_child(collider)
     _add_box(car, Vector3(0, 0.05, 0), Vector3(1.8, 0.65, 3.6), color, false)
-    _add_box(car, Vector3(0, 0.52, -0.25), Vector3(1.35, 0.62, 1.65), Color(0.12, 0.17, 0.22), false)
+    _add_box(car, Vector3(0, 0.52, -0.25), Vector3(1.38, 0.68, 1.72), Color(0.045, 0.09, 0.14), false)
+    _add_box(car, Vector3(0, 0.9, -0.25), Vector3(1.42, 0.08, 1.78), color.darkened(0.22), false)
+    _add_box(car, Vector3(0, 0.12, -1.84), Vector3(1.65, 0.22, 0.08), Color(0.92, 0.9, 0.72), false)
+    _add_box(car, Vector3(0, 0.12, 1.84), Vector3(1.65, 0.22, 0.08), Color(0.85, 0.035, 0.025), false)
     for x in [-0.98, 0.98]:
         for z in [-1.15, 1.15]:
             var wheel := MeshInstance3D.new()
             var cylinder := CylinderMesh.new()
             cylinder.top_radius = 0.36
             cylinder.bottom_radius = 0.36
-            cylinder.height = 0.22
+            cylinder.height = 0.24
             wheel.mesh = cylinder
             wheel.rotation_degrees.z = 90
             var wheel_mat := StandardMaterial3D.new()
-            wheel_mat.albedo_color = Color(0.025, 0.025, 0.03)
+            wheel_mat.albedo_color = Color(0.018, 0.02, 0.025)
+            wheel_mat.roughness = 0.98
             wheel.material_override = wheel_mat
             wheel.position = Vector3(x, -0.22, z)
             car.add_child(wheel)
+            _add_box(car, Vector3(x * 1.015, -0.22, z), Vector3(0.055, 0.32, 0.32), Color(0.42, 0.46, 0.5), false)
     if is_police:
-        _add_box(car, Vector3(-0.38, 0.9, -0.25), Vector3(0.32, 0.13, 0.3), Color(0.1, 0.25, 1.0), false)
-        _add_box(car, Vector3(0.38, 0.9, -0.25), Vector3(0.32, 0.13, 0.3), Color(1.0, 0.08, 0.06), false)
+        _add_box(car, Vector3(0, 0.94, -0.25), Vector3(1.0, 0.12, 0.28), Color(0.08, 0.08, 0.1), false)
+        var blue_mat := StandardMaterial3D.new()
+        blue_mat.albedo_color = Color(0.04, 0.18, 1.0)
+        blue_mat.emission_enabled = true
+        blue_mat.emission = Color(0.04, 0.18, 1.0)
+        var red_mat := StandardMaterial3D.new()
+        red_mat.albedo_color = Color(1.0, 0.025, 0.015)
+        red_mat.emission_enabled = true
+        red_mat.emission = Color(1.0, 0.025, 0.015)
+        _add_material_box(car, Vector3(-0.34, 1.03, -0.25), Vector3(0.34, 0.16, 0.34), blue_mat)
+        _add_material_box(car, Vector3(0.34, 1.03, -0.25), Vector3(0.34, 0.16, 0.34), red_mat)
     add_child(car)
     return car
+
+func _add_material_box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> void:
+    var instance := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    instance.mesh = mesh
+    instance.material_override = material
+    instance.position = pos
+    parent.add_child(instance)
 
 func _build_camera() -> void:
     var camera := Camera3D.new()
