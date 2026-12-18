@@ -194,7 +194,7 @@ func _update_backup_police(stars: int) -> void:
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "variant_police")
+        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "rally_sedan_candeia.glb")
         backup_police.name = "BackupPolice"
         backup_police.set_script(load("res://scripts/police.gd"))
         backup_police.set("target", player)
@@ -515,7 +515,7 @@ func _vehicles() -> void:
     engine_audio.set("target", player)
     player.add_child(engine_audio)
     _add_player_headlights(player)
-    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"variant_police")
+    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"rally_sedan_candeia.glb")
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
     police.target=player
@@ -635,6 +635,9 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
     _box_mat(c,Vector3(0.66,0.76,2.16),Vector3(0.34,0.15,0.08),tail_mat)
 
     if cop:
+        # Use the same imported, fully 3D sedan asset as the escape fleet.
+        # The roof lightbar and high-contrast police side stripe make it read
+        # immediately as a patrol vehicle from the elevated chase camera.
         var base_mat := StandardMaterial3D.new()
         base_mat.albedo_color = Color(0.025, 0.03, 0.04)
         base_mat.roughness = 0.3
