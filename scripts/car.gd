@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+# Vehicle handling is configured per vehicle profile by main.gd.
 var current_speed := 0.0
 var health := 100.0
 var nitro := 100.0
@@ -13,15 +14,23 @@ var visual_roll := 0.0
 var visual_pitch := 0.0
 var damage_level := 0
 var smoke_particles: CPUParticles3D
+var handling_profile := "sport"
+var engine_health := 100.0
+var wheel_health := [100.0, 100.0, 100.0, 100.0]
+var airborne := false
+var air_time := 0.0
+var last_ground_height := 0.0
+var drift_amount := 0.0
 
-const MAX_SPEED := 39.0
-const BOOST_SPEED := 49.0
-const ACCEL := 19.0
-const BRAKE := 34.0
-const TURN := 1.9
-const GRIP := 7.5
 const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
+const PROFILES := {
+    "sport": {"max": 43.0, "boost": 53.0, "accel": 22.0, "brake": 38.0, "turn": 1.82, "grip": 9.0, "mass": 1.0},
+    "muscle": {"max": 39.0, "boost": 49.0, "accel": 25.0, "brake": 34.0, "turn": 1.48, "grip": 7.0, "mass": 1.18},
+    "offroad": {"max": 35.0, "boost": 44.0, "accel": 17.0, "brake": 31.0, "turn": 1.62, "grip": 10.5, "mass": 1.12},
+    "van": {"max": 31.0, "boost": 38.0, "accel": 13.0, "brake": 27.0, "turn": 1.22, "grip": 6.2, "mass": 1.45},
+    "heavy": {"max": 28.0, "boost": 34.0, "accel": 11.0, "brake": 25.0, "turn": 1.05, "grip": 5.8, "mass": 1.8}
+}
 
 func _ready() -> void:
     _refresh_vehicle_visual()
@@ -57,80 +66,101 @@ func _refresh_vehicle_visual() -> void:
         if wheel != null:
             wheel_nodes.append(wheel)
 
-
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
+    var spec: Dictionary = PROFILES.get(handling_profile, PROFILES["sport"])
     var throttle := Input.get_action_strength("accelerate")
     var braking := Input.get_action_strength("brake")
     var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
     var boost := Input.get_action_strength("nitro") > 0.1 and nitro > 0.0 and current_speed > 5.0
     var handbrake := Input.get_action_strength("handbrake") > 0.1
-
+    var engine_factor := lerpf(0.42, 1.0, clampf(engine_health / 100.0, 0.0, 1.0))
+    var max_speed := float(spec["max"]) * engine_factor + max_speed_bonus
+    var accel := float(spec["accel"]) * engine_factor + acceleration_bonus
+    var brake_force := float(spec["brake"]) * (0.55 + 0.45 * minf(wheel_health[0], wheel_health[1]) / 100.0)
     if boost:
         nitro = maxf(0.0, nitro - 28.0 * delta)
-        current_speed = move_toward(current_speed, BOOST_SPEED + max_speed_bonus, (ACCEL + acceleration_bonus) * 1.45 * delta)
+        current_speed = move_toward(current_speed, float(spec["boost"]) * engine_factor + max_speed_bonus, accel * 1.4 * delta)
     else:
         nitro = minf(100.0, nitro + 7.5 * delta)
         if throttle > 0.0:
-            current_speed = move_toward(current_speed, MAX_SPEED + max_speed_bonus, (ACCEL + acceleration_bonus) * throttle * delta)
+            current_speed = move_toward(current_speed, max_speed, accel * throttle * delta)
         elif braking > 0.0:
             if current_speed > 1.0:
-                current_speed = move_toward(current_speed, 0.0, BRAKE * braking * delta)
+                current_speed = move_toward(current_speed, 0.0, brake_force * braking * delta)
             else:
-                current_speed = move_toward(current_speed, -11.0, 12.0 * braking * delta)
+                current_speed = move_toward(current_speed, -9.0, accel * 0.65 * braking * delta)
         else:
-            current_speed = move_toward(current_speed, 0.0, 3.2 * delta)
+            current_speed = move_toward(current_speed, 0.0, 2.8 * delta)
 
-    var speed_factor := clampf(absf(current_speed) / 9.0, 0.0, 1.0)
-    var turn_power := TURN * (0.25 + speed_factor * 0.95)
-    if handbrake:
-        turn_power *= 1.55
-        current_speed = move_toward(current_speed, current_speed * 0.82, 5.0 * delta)
-    # Steering reverses naturally while reversing, avoiding counter-intuitive
-    # rearward turns at low speed.
+    var speed_ratio := clampf(absf(current_speed) / maxf(float(spec["max"]), 1.0), 0.0, 1.0)
+    var wheel_factor := clampf(minf(float(wheel_health[0]), float(wheel_health[1])) / 100.0, 0.35, 1.0)
+    var turn_power := float(spec["turn"]) * (0.28 + speed_ratio * 0.82) * wheel_factor
     var steering_direction := -1.0 if current_speed < -0.5 else 1.0
+    if handbrake:
+        turn_power *= 1.45
+        current_speed = move_toward(current_speed, current_speed * 0.84, 4.0 * delta)
     rotation.y -= steer * turn_power * delta * steering_direction
     steering_visual = lerpf(steering_visual, steer, delta * 8.0)
-    visual_roll = lerpf(visual_roll, -steer * clampf(absf(current_speed) / 22.0,0.0,1.0) * 0.075, delta * 4.5)
-    visual_pitch = lerpf(visual_pitch, -throttle * 0.018 + braking * 0.025, delta * 3.5)
+    var lateral_target := steer * absf(current_speed) * (0.11 if not handbrake else 0.48)
+    var grip := float(spec["grip"]) * (0.45 if handbrake else 1.0) * wheel_factor
+    var forward := -global_transform.basis.z
+    var right := global_transform.basis.x
+    var lateral_speed := velocity.dot(right)
+    lateral_speed = move_toward(lateral_speed, lateral_target, grip * delta * maxf(absf(current_speed), 4.0))
+    drift_amount = lerpf(drift_amount, clampf(absf(lateral_speed) / 12.0, 0.0, 1.0), delta * 5.0)
+    visual_roll = lerpf(visual_roll, -steer * speed_ratio * 0.09 - signf(lateral_speed) * drift_amount * 0.035, delta * 4.5)
+    visual_pitch = lerpf(visual_pitch, -throttle * 0.025 + braking * 0.035, delta * 3.5)
     if is_instance_valid(vehicle_visual):
         vehicle_visual.rotation.z = visual_roll
         vehicle_visual.rotation.x = visual_pitch
     for wheel in wheel_nodes:
         wheel.rotate_x(-current_speed * delta / 0.37)
 
-    var forward := -global_transform.basis.z
-    var right := global_transform.basis.x
-    var forward_speed := velocity.dot(forward)
-    var lateral_speed := velocity.dot(right)
-    var desired_lateral := steer * absf(current_speed) * (0.075 if not handbrake else 0.42)
-    lateral_speed = move_toward(lateral_speed, desired_lateral, (GRIP if not handbrake else 1.15) * delta * maxf(absf(current_speed), 4.0))
-    velocity = forward * current_speed + right * lateral_speed
-    velocity.y = -0.5
+    velocity.x = forward.x * current_speed + right.x * lateral_speed
+    velocity.z = forward.z * current_speed + right.z * lateral_speed
+    velocity.y -= 24.0 * delta
+    var before_y := global_position.y
     move_and_slide()
+    airborne = not is_on_floor()
+    if is_on_floor():
+        var landing_speed := absf(velocity.y)
+        if air_time > 0.22 and landing_speed > 8.0:
+            health = maxf(0.0, health - landing_speed * 0.75)
+            engine_health = maxf(0.0, engine_health - landing_speed * 0.25)
+            damage_level = mini(4, damage_level + 1)
+            _update_damage_visual()
+        air_time = 0.0
+        velocity.y = -0.5
+        last_ground_height = global_position.y
+    else:
+        air_time += delta
     _wrap_world_position()
 
     var hit_wall := false
+    var impact_speed := 0.0
     for i in range(get_slide_collision_count()):
         var collision := get_slide_collision(i)
         if absf(collision.get_normal().y) < 0.55:
             hit_wall = true
-            break
-    if hit_wall and current_speed > 6.0 and hit_cooldown <= 0.0:
-        var impact := current_speed
-        current_speed *= 0.55
-        health = maxf(0.0, health - clampf(impact * 0.48, 8.0, 24.0))
-        hit_cooldown = 0.75
+            impact_speed = maxf(impact_speed, absf(current_speed))
+    if hit_wall and impact_speed > 6.0 and hit_cooldown <= 0.0:
+        var impact := impact_speed
+        current_speed *= 0.52
+        var damage := clampf((impact - 4.0) * 0.58 / float(spec["mass"]), 5.0, 28.0)
+        health = maxf(0.0, health - damage)
+        engine_health = maxf(0.0, engine_health - damage * 0.35)
+        var damaged_wheel := randi_range(0, 3)
+        wheel_health[damaged_wheel] = maxf(0.0, float(wheel_health[damaged_wheel]) - damage * 2.4)
+        hit_cooldown = 0.72
         damage_level = mini(4, damage_level + 1)
         _update_damage_visual()
-
 
 func _update_damage_visual() -> void:
     if is_instance_valid(vehicle_visual):
         vehicle_visual.scale = Vector3(1.0 - float(damage_level) * 0.025, 1.0 - float(damage_level) * 0.018, 1.0)
     if is_instance_valid(smoke_particles):
-        smoke_particles.emitting = health < 35.0
-
+        smoke_particles.emitting = health < 35.0 or engine_health < 28.0
 
 func _wrap_world_position() -> void:
     var p := global_position
@@ -149,7 +179,6 @@ func _wrap_world_position() -> void:
         wrapped = true
     if wrapped:
         global_position = p
-        # Keep the chase camera from interpolating across the entire map.
         for node in get_tree().get_nodes_in_group("player_camera_follow"):
             if node.has_method("snap_to_target"):
                 node.snap_to_target()
