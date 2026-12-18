@@ -121,11 +121,11 @@ func _city() -> void:
                     var col: Color = palette[rng.randi_range(0,palette.size()-1)]
                     _box(self,pos,Vector3(w,h,dep),col,true)
                     _box(self,pos+Vector3(0,h/2+0.2,0),Vector3(w+0.4,0.4,dep+0.4),Color(0.12,0.15,0.19),false)
-                    for floor_i in range(1,int(h/3.5)):
+                    for floor_i in range(1,int(h/4.5)):
                         for side in [-1.0,1.0]:
                             var wc := Color(0.5,0.72,0.85) if rng.randf()>0.3 else Color(0.95,0.68,0.3)
-                            _box(self,Vector3(pos.x+side*(w/2+0.025),pos.y-h/2+floor_i*3.5,pos.z),Vector3(0.05,1.3,2.4),wc,false)
-                            _box(self,Vector3(pos.x,pos.y-h/2+floor_i*3.5,pos.z+side*(dep/2+0.025)),Vector3(2.4,1.3,0.05),wc,false)
+                            _box(self,Vector3(pos.x+side*(w/2+0.025),pos.y-h/2+floor_i*4.5,pos.z),Vector3(0.05,1.3,2.4),wc,false)
+                            _box(self,Vector3(pos.x,pos.y-h/2+floor_i*4.5,pos.z+side*(dep/2+0.025)),Vector3(2.4,1.3,0.05),wc,false)
             if (bx+bz)%2==0:
                 _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.13,0.24,0.16),false)
                 _tree(Vector3(cx-3,0,cz-3)); _tree(Vector3(cx+3,0,cz+3))
