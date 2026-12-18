@@ -101,6 +101,11 @@ func _ready() -> void:
     progression.set_script(load("res://scripts/progression.gd"))
     add_child(progression)
     progression.setup(self, player, get_node("HUD"))
+    var pickups := Node3D.new()
+    pickups.name = "WorldPickups"
+    pickups.set_script(load("res://scripts/pickups.gd"))
+    add_child(pickups)
+    pickups.call("setup", self, player)
     _menu()
     _pause_world(true)
     if OS.has_feature("mobile"):
@@ -730,6 +735,7 @@ func _toy_landmarks() -> void:
 func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb","res://scripts/car.gd")
     player.name="PlayerCar"
+    player.add_to_group("player_vehicle")
     player.call("enable_player_effects")
     player.set("handling_profile", "sport")
     var engine_audio := AudioStreamPlayer3D.new()
