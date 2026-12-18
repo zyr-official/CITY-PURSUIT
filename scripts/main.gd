@@ -1,6 +1,6 @@
 extends Node3D
 const BLOCK := 70.0
-const RADIUS := 2
+const RADIUS := 3
 const ROAD := 17.0
 var rng := RandomNumberGenerator.new()
 var player
