@@ -105,35 +105,35 @@ func _environment() -> void:
     var sky := Sky.new()
     var sm := ProceduralSkyMaterial.new()
     sky_material = sm
-    sm.sky_top_color = Color(0.025,0.06,0.13)
-    sm.sky_horizon_color = Color(0.35,0.44,0.55)
-    sm.ground_bottom_color = Color(0.04,0.05,0.06)
-    sm.ground_horizon_color = Color(0.2,0.25,0.29)
+    sm.sky_top_color = Color(0.43,0.68,0.91)
+    sm.sky_horizon_color = Color(0.86,0.84,0.72)
+    sm.ground_bottom_color = Color(0.42,0.57,0.32)
+    sm.ground_horizon_color = Color(0.67,0.72,0.56)
     sky.sky_material = sm
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.58,0.66,0.78)
-    env.ambient_light_energy = 0.85
+    env.ambient_light_color = Color(0.86,0.89,0.96)
+    env.ambient_light_energy = 1.15
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.glow_enabled = true
-    env.glow_intensity = 0.28
+    env.glow_intensity = 0.18
     env.glow_strength = 0.72
     env.adjustment_enabled = true
     env.adjustment_saturation = 1.12
     env.adjustment_contrast = 1.06
     env.fog_enabled = true
-    env.fog_light_color = Color(0.3,0.38,0.48)
-    env.fog_density = 0.0008
+    env.fog_light_color = Color(0.72,0.79,0.83)
+    env.fog_density = 0.0012
     we.environment = env
     add_child(we)
     var sun := DirectionalLight3D.new()
     sun_light = sun
-    sun.rotation_degrees = Vector3(-48,-28,0)
-    sun.light_energy = 1.15
+    sun.rotation_degrees = Vector3(-52,-32,0)
+    sun.light_energy = 1.35
     sun.shadow_enabled = true
     sun.directional_shadow_max_distance = 110
     add_child(sun)
-    _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.11,0.16,0.13), true)
+    _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.48,0.68,0.27), true)
 
 
 func _make_asphalt_material() -> void:
@@ -145,7 +145,7 @@ func _make_asphalt_material() -> void:
     asphalt_material.set_shader_parameter("road_tint", Color(0.115, 0.125, 0.14))
 
 func _road_box(p: Vector3, s: Vector3) -> void:
-    var road := _box(self, p, s, Color(0.055,0.065,0.078), true)
+    var road := _box(self, p, s, Color(0.105,0.135,0.19), true)
     if asphalt_material != null:
         var mesh_instance := road.find_child("MeshInstance3D", true, false) as MeshInstance3D
         if mesh_instance != null:
@@ -156,13 +156,13 @@ func _city() -> void:
         var p := float(i)*BLOCK
         _road_box(Vector3(p,-0.12,0), Vector3(ROAD,0.22,560))
         _road_box(Vector3(0,-0.12,p), Vector3(560,0.22,ROAD))
-        _box(self, Vector3(p-10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
+        _box(self, Vector3(p-10,0,0), Vector3(2,0.16,560), Color(0.67,0.65,0.58), false)
         _box(self, Vector3(p+10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(0,0,p-10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
         _box(self, Vector3(0,0,p+10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
         for n in range(-13,14):
             var a := float(n)*20.0
-            _box(self, Vector3(p,0.015,a), Vector3(0.14,0.025,6), Color(0.88,0.8,0.58), false)
+            _box(self, Vector3(p,0.015,a), Vector3(0.14,0.025,6), Color(0.93,0.91,0.82), false)
             _box(self, Vector3(a,0.015,p), Vector3(6,0.025,0.14), Color(0.88,0.8,0.58), false)
     # High-contrast pedestrian crossings at every junction.
     for ix in range(-RADIUS, RADIUS+1):
@@ -172,7 +172,7 @@ func _city() -> void:
             for stripe in range(7):
                 var offset := -6.0 + float(stripe) * 2.0
                 for side in [-1.0, 1.0]:
-                    _box(self, Vector3(cx + offset, 0.025, cz + side * 10.0), Vector3(0.85, 0.035, 3.2), Color(0.78,0.81,0.82), false)
+                    _box(self, Vector3(cx + offset, 0.025, cz + side * 10.0), Vector3(0.85, 0.035, 3.2), Color(0.96,0.96,0.91), false)
                     _box(self, Vector3(cx + side * 10.0, 0.025, cz + offset), Vector3(3.2, 0.035, 0.85), Color(0.78,0.81,0.82), false)
     # Bright, toy-like low-poly neighbourhood inspired by the supplied reference.
     var palette := [
@@ -204,7 +204,7 @@ func _city() -> void:
                         _stylized_building(pos,Vector3(w,h,dep),col)
             # Tiny landscaped corners like the reference's bright green verges.
             if (bx+bz)%2==0:
-                _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.32,0.68,0.24),false)
+                _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.49,0.78,0.23),false)
                 _tree(Vector3(cx-3,0,cz-3))
                 _tree(Vector3(cx+3,0,cz+3))
     for i in range(-RADIUS,RADIUS+1):
@@ -229,7 +229,7 @@ func _building_box(p: Vector3, s: Vector3, tint: Color) -> void:
     mesh_instance.material_override = material
 
 func _street_details() -> void:
-    var sidewalk_mat := Color(0.25,0.28,0.3)
+    var sidewalk_mat := Color(0.67,0.64,0.57)
     var lane_mat := Color(0.82,0.85,0.84,0.82)
     # Raised sidewalks and broken lane dividers make the road layout read clearly.
     for i in range(-RADIUS,RADIUS+1):
@@ -411,7 +411,7 @@ func _reference_city_props() -> void:
     props.build(self)
 
 func _park_patch(p: Vector3, size: Vector2) -> void:
-    _box(self,p+Vector3(0,-0.04,0),Vector3(size.x,0.22,size.y),Color(0.31,0.66,0.22),false)
+    _box(self,p+Vector3(0,-0.04,0),Vector3(size.x,0.22,size.y),Color(0.47,0.78,0.22),false)
     _box(self,p+Vector3(0,0.08,size.y*0.5-0.45),Vector3(size.x,0.18,0.9),Color(0.72,0.68,0.55),false)
     for i in range(5):
         var x := -size.x*0.38 + float(i)*size.x*0.19
