@@ -159,10 +159,10 @@ func _lamp(p: Vector3) -> void:
     _box_mat(self,p+Vector3(1.5,5.8,0),Vector3(0.5,0.16,0.4),mat)
 
 func _vehicles() -> void:
-    player=_car(Vector3(-4.2,0.58,24),Color(0.025,0.28,0.9),false)
+    player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_coupe_brasa.glb")
     player.name="PlayerCar"
     player.set_script(load("res://scripts/car.gd"))
-    police=_car(Vector3(4.2,0.58,48),Color(0.05,0.06,0.08),true)
+    police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
     police.target=player
@@ -174,53 +174,61 @@ func _vehicles() -> void:
         var pos: Vector3
         var dir: Vector3
         if horizontal:
-            pos=Vector3(rng.randf_range(-230,230),0.58,road+lane)
+            pos=Vector3(rng.randf_range(-230,230),0.03,road+lane)
             dir=Vector3.RIGHT if i%4==0 else Vector3.LEFT
         else:
-            pos=Vector3(road+lane,0.58,rng.randf_range(-230,230))
+            pos=Vector3(road+lane,0.03,rng.randf_range(-230,230))
             dir=Vector3.FORWARD if i%4==1 else Vector3.BACK
-        var t:=_car(pos,colors[i%colors.size()],false)
+        var model_names := ["street_coupe_dengo.glb","street_hatchback_bombom.glb","rally_coupe_brasa.glb","rally_hatchback_faisca.glb"]
+        var traffic_model: String = model_names[rng.randi_range(0,model_names.size()-1)]
+        var t:=_car(pos,colors[i%colors.size()],false,traffic_model)
         t.add_to_group("traffic")
         t.set_script(load("res://scripts/traffic_car.gd"))
         t.travel_direction=dir
         t.cruise_speed=rng.randf_range(8,14)
 
-func _car(pos: Vector3, col: Color, cop: bool) -> CharacterBody3D:
-    var c:=CharacterBody3D.new()
-    c.position=pos
-    var cs:=CollisionShape3D.new()
-    var sh:=BoxShape3D.new()
-    sh.size=Vector3(1.9,0.85,4.0)
-    cs.shape=sh
+func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterBody3D:
+    var c := CharacterBody3D.new()
+    c.position = pos
+    var cs := CollisionShape3D.new()
+    var sh := BoxShape3D.new()
+    sh.size = Vector3(2.0, 1.35, 4.7)
+    cs.shape = sh
+    cs.position.y = 0.72
     c.add_child(cs)
-    _box(c,Vector3(0,0.02,0),Vector3(1.9,0.58,4),col,false)
-    _box(c,Vector3(0,0.48,-0.2),Vector3(1.52,0.68,2.05),Color(0.045,0.09,0.14),false)
-    _box(c,Vector3(0,0.83,-0.2),Vector3(1.56,0.08,2.08),col.lightened(0.12),false)
-    _box(c,Vector3(0,0.05,-1.94),Vector3(1.65,0.18,0.08),Color(1,0.9,0.7),false)
-    _box(c,Vector3(0,0.05,1.94),Vector3(1.65,0.18,0.08),Color(0.9,0.02,0.01),false)
-    for x in [-1.0,1.0]:
-        for z in [-1.25,1.25]:
-            var wheel:=MeshInstance3D.new()
-            var cm:=CylinderMesh.new()
-            cm.top_radius=0.37; cm.bottom_radius=0.37; cm.height=0.24
-            wheel.mesh=cm
-            wheel.rotation_degrees.z=90
-            wheel.position=Vector3(x,-0.055,z)
-            var wm:=StandardMaterial3D.new()
-            wm.albedo_color=Color(0.012,0.016,0.02)
-            wheel.material_override=wm
-            c.add_child(wheel)
+
+    # Real textured glTF vehicle model (CC0 asset pack).
+    var model_path := "res://assets/cars/" + model_file
+    var packed := load(model_path) as PackedScene
+    if packed != null:
+        var model := packed.instantiate() as Node3D
+        model.rotation.y = PI
+        c.add_child(model)
+    else:
+        # Keep a visible fallback if an asset fails to import.
+        _box(c, Vector3(0, 0.55, 0), Vector3(1.9, 0.58, 4.0), col, false)
+        _box(c, Vector3(0, 1.0, -0.2), Vector3(1.5, 0.65, 2.0), Color(0.04, 0.08, 0.12), false)
+
     if cop:
-        _box(c,Vector3(0,0.91,-0.2),Vector3(1.08,0.13,0.3),Color(0.02,0.02,0.03),false)
-        var bm:=StandardMaterial3D.new()
-        bm.albedo_color=Color(0.02,0.12,1)
-        bm.emission_enabled=true; bm.emission=Color(0.02,0.12,1)
-        var rm:=StandardMaterial3D.new()
-        rm.albedo_color=Color(1,0.02,0.01)
-        rm.emission_enabled=true; rm.emission=Color(1,0.02,0.01)
-        _box_mat(c,Vector3(-0.32,1.02,-0.2),Vector3(0.38,0.18,0.34),bm)
-        _box_mat(c,Vector3(0.32,1.02,-0.2),Vector3(0.38,0.18,0.34),rm)
-        _box(c,Vector3(0,0.38,0),Vector3(1.94,0.08,3.7),Color(0.9,0.9,0.88),false)
+        var base_mat := StandardMaterial3D.new()
+        base_mat.albedo_color = Color(0.025, 0.03, 0.04)
+        base_mat.roughness = 0.3
+        _box_mat(c, Vector3(0, 1.48, 0.0), Vector3(1.05, 0.12, 0.34), base_mat)
+        var blue_mat := StandardMaterial3D.new()
+        blue_mat.albedo_color = Color(0.02, 0.18, 1.0)
+        blue_mat.emission_enabled = true
+        blue_mat.emission = Color(0.02, 0.12, 1.0) * 2.0
+        var red_mat := StandardMaterial3D.new()
+        red_mat.albedo_color = Color(1.0, 0.025, 0.015)
+        red_mat.emission_enabled = true
+        red_mat.emission = Color(1.0, 0.015, 0.01) * 2.0
+        _box_mat(c, Vector3(-0.31, 1.56, 0.0), Vector3(0.42, 0.16, 0.34), blue_mat)
+        _box_mat(c, Vector3(0.31, 1.56, 0.0), Vector3(0.42, 0.16, 0.34), red_mat)
+        var stripe_mat := StandardMaterial3D.new()
+        stripe_mat.albedo_color = Color(0.9, 0.92, 0.94)
+        stripe_mat.metallic = 0.25
+        _box_mat(c, Vector3(0, 0.55, 0.0), Vector3(2.02, 0.12, 3.1), stripe_mat)
+
     add_child(c)
     return c
 
