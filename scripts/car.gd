@@ -21,6 +21,8 @@ var airborne := false
 var air_time := 0.0
 var last_ground_height := 0.0
 var drift_amount := 0.0
+var rollover_timer := 0.0
+var rollover_direction := 1.0
 
 const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
@@ -109,7 +111,13 @@ func _physics_process(delta: float) -> void:
     var lateral_speed := velocity.dot(right)
     lateral_speed = move_toward(lateral_speed, lateral_target, grip * delta * maxf(absf(current_speed), 4.0))
     drift_amount = lerpf(drift_amount, clampf(absf(lateral_speed) / 12.0, 0.0, 1.0), delta * 5.0)
-    visual_roll = lerpf(visual_roll, -steer * speed_ratio * 0.09 - signf(lateral_speed) * drift_amount * 0.035, delta * 4.5)
+    rollover_timer = maxf(0.0, rollover_timer - delta)
+    var normal_roll := -steer * speed_ratio * 0.09 - signf(lateral_speed) * drift_amount * 0.035
+    if rollover_timer > 0.0:
+        visual_roll = lerp_angle(visual_roll, rollover_direction * PI * 0.82, delta * 3.2)
+        current_speed = move_toward(current_speed, 0.0, 12.0 * delta)
+    else:
+        visual_roll = lerpf(visual_roll, normal_roll, delta * 4.5)
     visual_pitch = lerpf(visual_pitch, -throttle * 0.025 + braking * 0.035, delta * 3.5)
     if is_instance_valid(vehicle_visual):
         vehicle_visual.rotation.z = visual_roll
@@ -144,6 +152,12 @@ func _physics_process(delta: float) -> void:
         if absf(collision.get_normal().y) < 0.55:
             hit_wall = true
             impact_speed = maxf(impact_speed, absf(current_speed))
+            var side_impact := absf(collision.get_normal().dot(right))
+            if side_impact > 0.62 and absf(current_speed) > 17.0 and rollover_timer <= 0.0:
+                rollover_timer = 1.65
+                rollover_direction = signf(collision.get_normal().dot(right))
+                health = maxf(0.0, health - 12.0)
+                damage_level = mini(4, damage_level + 1)
     if hit_wall and impact_speed > 6.0 and hit_cooldown <= 0.0:
         var impact := impact_speed
         current_speed *= 0.52
