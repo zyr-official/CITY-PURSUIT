@@ -1032,7 +1032,15 @@ func _vehicles() -> void:
         else:
             pos=Vector3(road+lane,0.03,rng.randf_range(-230,230))
             dir=Vector3.FORWARD if i%4==1 else Vector3.BACK
-        var model_names := ["variant_pickup","variant_hatch","variant_van","variant_suv","variant_taxi","variant_foodtruck"]
+        # Reuse the six detailed glTF vehicle assets for moving traffic instead of box-built placeholders.
+        var model_names: Array[String] = [
+            "rally_coupe_brasa.glb",
+            "rally_hatchback_caldeira.glb",
+            "rally_hatchback_faisca.glb",
+            "rally_sedan_candeia.glb",
+            "street_coupe_dengo.glb",
+            "street_hatchback_bombom.glb"
+        ]
         var traffic_model: String = model_names[rng.randi_range(0,model_names.size()-1)]
         var t:=_car(pos,colors[i%colors.size()],false,traffic_model)
         t.add_to_group("traffic")
@@ -1059,8 +1067,10 @@ func _vehicles() -> void:
         Color(0.16,0.22,0.58), Color(0.32,0.30,0.28)
     ]
     var parked_models: Array[String] = [
-        "variant_suv","variant_hatch","variant_pickup","variant_van",
-        "variant_taxi","variant_hatch","variant_suv","variant_pickup"
+        "street_hatchback_bombom.glb","rally_sedan_candeia.glb",
+        "rally_coupe_brasa.glb","street_coupe_dengo.glb",
+        "rally_hatchback_faisca.glb","rally_hatchback_caldeira.glb",
+        "street_hatchback_bombom.glb","rally_coupe_brasa.glb"
     ]
     for i in range(parked_slots.size()):
         var parked := _car(parked_slots[i],parked_colors[i],false,parked_models[i])
