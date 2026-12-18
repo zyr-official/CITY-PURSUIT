@@ -665,6 +665,21 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
         _box(self,p+Vector3(0,balcony_y+0.58,s.z/2.0+1.32),Vector3(balcony_width,0.1,0.1),Color(0.16,0.2,0.22),false)
         for rail_i in range(5):
             _box(self,p+Vector3(-balcony_width*0.4+float(rail_i)*balcony_width*0.2,balcony_y+0.28,s.z/2.0+1.32),Vector3(0.07,0.55,0.07),Color(0.16,0.2,0.22),false)
+    # Rooftop service details vary the skyline between city blocks.
+    if s.y > 11.0 and rng.randf() > 0.38:
+        var roof_y := p.y+s.y/2.0+0.72
+        var roof_x := rng.randf_range(-s.x*0.24,s.x*0.24)
+        var roof_z := rng.randf_range(-s.z*0.22,s.z*0.22)
+        if rng.randf() > 0.45:
+            _box(self,p+Vector3(roof_x,roof_y+0.48,roof_z),Vector3(1.55,0.96,1.55),Color(0.58,0.66,0.68),false)
+            _box(self,p+Vector3(roof_x,roof_y+0.98,roof_z),Vector3(1.72,0.12,1.72),Color(0.25,0.31,0.34),false)
+        else:
+            _box(self,p+Vector3(roof_x,roof_y+0.55,roof_z),Vector3(1.8,1.1,1.25),Color(0.62,0.67,0.66),false)
+            for vent_i in range(3):
+                _box(self,p+Vector3(roof_x-0.58+float(vent_i)*0.58,roof_y+1.15,roof_z),Vector3(0.18,0.18,0.82),Color(0.25,0.3,0.31),false)
+        if rng.randf() > 0.5:
+            _box(self,p+Vector3(roof_x+1.4,roof_y+1.5,roof_z),Vector3(0.08,1.5,0.08),Color(0.22,0.25,0.27),false)
+            _box(self,p+Vector3(roof_x+1.4,roof_y+2.18,roof_z),Vector3(0.85,0.07,0.07),Color(0.22,0.25,0.27),false)
 
 func _tree(p: Vector3) -> void:
     # Layered low-poly foliage, visible roots and branching silhouettes.
