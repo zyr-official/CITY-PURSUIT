@@ -389,6 +389,9 @@ func _street_details() -> void:
                 _box(self,Vector3(cx,0.19,cz+side*8.9),Vector3(12.0,0.12,0.22),Color("#B7BBC3"),false)
 
 
+func _building_box(p: Vector3, size: Vector3, tint: Color) -> void:
+    _box(self,p,size,tint,true)
+
 func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
     _building_box(p,s,tint)
     var roof := tint.darkened(0.12)
@@ -528,7 +531,7 @@ func _vehicles() -> void:
             pos=Vector3(rng.randf_range(-190,190),0.03,road+lane)
             dir=Vector3.RIGHT if i%4==0 else Vector3.LEFT
         else:
-            pos=Vector3(road+lane,0.03,rng.randf_range(-230,230))
+            pos=Vector3(road+lane,0.03,rng.randf_range(-190,190))
             dir=Vector3.FORWARD if i%4==1 else Vector3.BACK
         # Reuse the six detailed glTF vehicle assets for moving traffic instead of box-built placeholders.
         var model_names: Array[String] = [
@@ -549,14 +552,14 @@ func _vehicles() -> void:
     # Parked vehicles make the sidewalks and curb lanes feel inhabited.
     # Keep a deliberately small fixed set so low-end Android devices stay smooth.
     var parked_slots: Array[Vector3] = [
-        Vector3(-11.35,0.03,-205.0),
-        Vector3(11.35,0.03,-145.0),
-        Vector3(-11.35,0.03,145.0),
-        Vector3(11.35,0.03,205.0),
-        Vector3(-205.0,0.03,-11.35),
-        Vector3(-145.0,0.03,11.35),
-        Vector3(145.0,0.03,-11.35),
-        Vector3(205.0,0.03,11.35)
+        Vector3(-9.8,0.03,-185.0),
+        Vector3(9.8,0.03,-145.0),
+        Vector3(-9.8,0.03,145.0),
+        Vector3(9.8,0.03,185.0),
+        Vector3(-185.0,0.03,-9.8),
+        Vector3(-145.0,0.03,9.8),
+        Vector3(145.0,0.03,-9.8),
+        Vector3(185.0,0.03,9.8)
     ]
     var parked_colors: Array[Color] = [
         Color(0.82,0.12,0.07), Color(0.08,0.12,0.16),
