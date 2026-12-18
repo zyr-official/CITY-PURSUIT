@@ -1,44 +1,57 @@
 extends CharacterBody3D
 
-var current_speed: float = 0.0
-var health: float = 100.0
-var nitro: float = 100.0
-var crash_cooldown: float = 0.0
-
-const MAX_SPEED: float = 34.0
-const NITRO_SPEED: float = 45.0
-const ACCELERATION: float = 22.0
-const BRAKING: float = 46.0
-const DRAG: float = 7.0
-const TURN_RATE: float = 2.15
+var current_speed := 0.0
+var health := 100.0
+var nitro := 100.0
+var hit_cooldown := 0.0
+var steering_visual := 0.0
+const MAX_SPEED := 39.0
+const BOOST_SPEED := 49.0
+const ACCEL := 19.0
+const BRAKE := 34.0
+const TURN := 1.9
+const GRIP := 7.5
 
 func _physics_process(delta: float) -> void:
-    crash_cooldown = maxf(0.0, crash_cooldown - delta)
-    var throttle: float = Input.get_action_strength("accelerate")
-    var brake_input: float = Input.get_action_strength("brake")
-    var nitro_input: float = Input.get_action_strength("nitro")
-    var boosting: bool = nitro_input > 0.1 and nitro > 0.0 and current_speed > 3.0
+    hit_cooldown = maxf(0.0, hit_cooldown - delta)
+    var throttle := Input.get_action_strength("accelerate")
+    var braking := Input.get_action_strength("brake")
+    var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+    var boost := Input.get_action_strength("nitro") > 0.1 and nitro > 0.0 and current_speed > 5.0
+    var handbrake := Input.get_action_strength("handbrake") > 0.1
 
-    if boosting:
-        nitro = maxf(0.0, nitro - 30.0 * delta)
-        current_speed = move_toward(current_speed, NITRO_SPEED, ACCELERATION * 1.65 * delta)
+    if boost:
+        nitro = maxf(0.0, nitro - 28.0 * delta)
+        current_speed = move_toward(current_speed, BOOST_SPEED, ACCEL * 1.45 * delta)
     else:
-        nitro = minf(100.0, nitro + 9.0 * delta)
+        nitro = minf(100.0, nitro + 7.5 * delta)
         if throttle > 0.0:
-            current_speed = move_toward(current_speed, MAX_SPEED, ACCELERATION * throttle * delta)
-        elif brake_input > 0.0:
-            current_speed = move_toward(current_speed, 0.0, BRAKING * brake_input * delta)
+            current_speed = move_toward(current_speed, MAX_SPEED, ACCEL * throttle * delta)
+        elif braking > 0.0:
+            current_speed = move_toward(current_speed, 0.0, BRAKE * braking * delta)
         else:
-            current_speed = move_toward(current_speed, 0.0, DRAG * delta)
+            current_speed = move_toward(current_speed, 0.0, 3.2 * delta)
 
-    var steering: float = Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
-    var steer_factor: float = clampf(absf(current_speed) / 8.0, 0.18, 1.0)
-    rotate_y(-steering * TURN_RATE * steer_factor * delta)
-    velocity = -global_transform.basis.z * current_speed
-    velocity.y = 0.0
+    var speed_factor := clampf(current_speed / 9.0, 0.0, 1.0)
+    var turn_power := TURN * (0.25 + speed_factor * 0.95)
+    if handbrake:
+        turn_power *= 1.55
+        current_speed = move_toward(current_speed, current_speed * 0.82, 5.0 * delta)
+    rotation.y -= steer * turn_power * delta
+    steering_visual = lerpf(steering_visual, steer, delta * 8.0)
+
+    var forward := -global_transform.basis.z
+    var right := global_transform.basis.x
+    var forward_speed := velocity.dot(forward)
+    var lateral_speed := velocity.dot(right)
+    var desired_lateral := steer * current_speed * (0.10 if not handbrake else 0.34)
+    lateral_speed = move_toward(lateral_speed, desired_lateral, (GRIP if not handbrake else 1.5) * delta * maxf(current_speed, 4.0))
+    velocity = forward * current_speed + right * lateral_speed
+    velocity.y = -0.5
     move_and_slide()
 
-    if get_slide_collision_count() > 0 and absf(current_speed) > 5.0 and crash_cooldown <= 0.0:
-        current_speed *= 0.42
-        health = maxf(0.0, health - 14.0)
-        crash_cooldown = 0.8
+    if get_slide_collision_count() > 0 and current_speed > 6.0 and hit_cooldown <= 0.0:
+        var impact := current_speed
+        current_speed *= 0.55
+        health = maxf(0.0, health - clampf(impact * 0.48, 8.0, 24.0))
+        hit_cooldown = 0.75
