@@ -26,6 +26,8 @@ func _ready() -> void:
     nav_ready = true
 
 func _physics_process(delta: float) -> void:
+    if not nav_ready:
+        _ready()
     if not is_instance_valid(target):
         return
     path_timer -= delta
