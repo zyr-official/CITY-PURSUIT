@@ -41,6 +41,7 @@ var _box_material_cache: Dictionary = {}
 var _box_shape_cache: Dictionary = {}
 var day_clock := 0.0
 var escape_timer := 0.0
+var wanted_heat := 0.0
 
 func _ready() -> void:
     rng.randomize()
@@ -96,10 +97,19 @@ func _process(delta: float) -> void:
         escape_timer = 0.0
         police.target = player
     police_label.text = "POLICE %dm" % int(d)
-    var stars := 1
-    if d < 65.0: stars = 2
-    if d < 28.0: stars = 3
-    if d > 150.0: stars = 0
+    # Heat rises during close pursuit, especially at high speed, and fades
+    # gradually after the player creates distance instead of instantly resetting.
+    if d < 120.0:
+        wanted_heat = minf(100.0, wanted_heat + delta * (0.9 + maxf(player.current_speed, 0.0) * 0.045))
+    else:
+        wanted_heat = maxf(0.0, wanted_heat - delta * 0.32)
+    if player.health < 55.0 and d < 170.0:
+        wanted_heat = minf(100.0, wanted_heat + delta * 0.25)
+    var stars := 0
+    if wanted_heat > 1.0 or d < 150.0: stars = 1
+    if wanted_heat > 13.0 or d < 65.0: stars = 2
+    if wanted_heat > 30.0 or d < 28.0: stars = 3
+    if wanted_heat > 62.0: stars = 4
     info_label.text = ("POLICE LOST" if stars == 0 else "WANTED " + "★".repeat(stars)) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
     _update_backup_police(stars)
     _update_helicopter(stars, delta)
