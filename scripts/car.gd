@@ -5,6 +5,13 @@ var health := 100.0
 var nitro := 100.0
 var hit_cooldown := 0.0
 var steering_visual := 0.0
+var wheel_nodes: Array[Node3D] = []
+
+func _ready() -> void:
+    for wheel_name in ["Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR"]:
+        var wheel := find_child(wheel_name, true, false) as Node3D
+        if wheel != null:
+            wheel_nodes.append(wheel)
 const MAX_SPEED := 39.0
 const BOOST_SPEED := 49.0
 const ACCEL := 19.0
@@ -39,6 +46,8 @@ func _physics_process(delta: float) -> void:
         current_speed = move_toward(current_speed, current_speed * 0.82, 5.0 * delta)
     rotation.y -= steer * turn_power * delta
     steering_visual = lerpf(steering_visual, steer, delta * 8.0)
+    for wheel in wheel_nodes:
+        wheel.rotate_x(-current_speed * delta / 0.37)
 
     var forward := -global_transform.basis.z
     var right := global_transform.basis.x
