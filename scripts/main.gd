@@ -22,6 +22,8 @@ var cash := 0
 var mission_index := 0
 var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
 var checkpoint_marker: MeshInstance3D
+var progression: Node
+var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
 
 func _ready() -> void:
     rng.randomize()
@@ -32,6 +34,10 @@ func _ready() -> void:
     _mission_setup()
     _camera()
     _hud()
+    progression = Node.new()
+    progression.set_script(load("res://scripts/progression.gd"))
+    add_child(progression)
+    progression.setup(self, player, get_node("HUD"))
     _menu()
     _pause_world(true)
     title_label.text = "CITY PURSUIT"
@@ -49,9 +55,10 @@ func _process(delta: float) -> void:
     var d: float = player.global_position.distance_to(police.global_position)
     police_label.text = "POLICE %dm" % int(d)
     var stars := 1
-    if d < 38.0: stars = 2
-    if d < 20.0: stars = 3
-    info_label.text = "WANTED " + "★".repeat(stars) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
+    if d < 65.0: stars = 2
+    if d < 28.0: stars = 3
+    if d > 150.0: stars = 0
+    info_label.text = ("POLICE LOST" if stars == 0 else "WANTED " + "★".repeat(stars)) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
     cash_label.text = "$ %d" % cash
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
@@ -334,7 +341,7 @@ func _hud() -> void:
     objective_panel.position = Vector2(14,132)
     objective_panel.size = Vector2(300,42)
     layer.add_child(objective_panel)
-    objective_label = _label(objective_panel,Vector2(12,9),15,"MISSION: REACH CHECKPOINT 1/6")
+    objective_label = _label(objective_panel,Vector2(12,9),15,"FIRST RUN  •  CHECKPOINT 1/6")
     var pause:=Button.new()
     pause.text="Ⅱ"; pause.position=Vector2(850,105); pause.size=Vector2(82,56)
     layer.add_child(pause); pause.pressed.connect(_pause)
@@ -422,13 +429,15 @@ func _mission_tick() -> void:
     var flat_player := Vector2(player.global_position.x, player.global_position.z)
     var flat_target := Vector2(target.x,target.z)
     if flat_player.distance_to(flat_target) < 8.0:
-        cash += 250
+        var reward := 250 + mission_index * 100
+        cash += reward
+        if is_instance_valid(progression): progression._save()
         mission_index += 1
         if mission_index >= mission_points.size():
             mission_index = 0
             cash += 1500
         _mission_place_marker()
-        objective_label.text = "MISSION: CHECKPOINT %d/%d  •  REWARD $250" % [mission_index+1,mission_points.size()]
+        objective_label.text = "%s  •  CHECKPOINT %d/%d  •  +$%d" % [mission_titles[mission_index],mission_index+1,mission_points.size(),reward]
 
 func _start() -> void:
     if state=="busted":
