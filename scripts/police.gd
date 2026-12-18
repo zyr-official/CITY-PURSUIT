@@ -14,6 +14,9 @@ var siren_clock := 0.0
 var siren_audio: AudioStreamPlayer3D
 var siren_phase := 0.0
 var siren_sample_rate := 22050.0
+var pursuit_mode := "interceptor"
+var tactical_timer := 0.0
+var flank_sign := 1.0
 const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
 
@@ -32,6 +35,7 @@ func _ready() -> void:
             if dx > 10.0 and dz > 10.0:
                 nav.set_point_solid(Vector2i(x, z), true)
     nav_ready = true
+    flank_sign = -1.0 if randi() % 2 == 0 else 1.0
     red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
     blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
     siren_audio = AudioStreamPlayer3D.new()
@@ -51,23 +55,31 @@ func _physics_process(delta: float) -> void:
     if is_instance_valid(red_light): red_light.light_energy = 2.8 if fmod(siren_clock,0.5) < 0.25 else 0.12
     if is_instance_valid(blue_light): blue_light.light_energy = 2.8 if fmod(siren_clock,0.5) >= 0.25 else 0.12
     _fill_siren_audio()
-    if not nav_ready:
-        _ready()
-    if not is_instance_valid(target):
+    if not nav_ready or not is_instance_valid(target):
         return
-    var chase_target := _nearest_target_image(target.global_position, global_position)
+    tactical_timer -= delta
+    if tactical_timer <= 0.0:
+        tactical_timer = 3.2
+        flank_sign *= -1.0 if randf() < 0.24 else 1.0
+    var target_image := _nearest_target_image(target.global_position, global_position)
+    var target_forward := -target.global_transform.basis.z
+    var target_right := target.global_transform.basis.x
+    var tactical_offset := Vector3.ZERO
+    if pursuit_mode == "flanker":
+        tactical_offset = target_right * flank_sign * 7.5 - target_forward * 5.0
+    elif pursuit_mode == "blocker":
+        tactical_offset = -target_forward * 12.0
+    var goal := target_image + tactical_offset
     path_timer -= delta
     if path_timer <= 0.0:
-        _refresh_path()
-        path_timer = 0.7
-    var destination := chase_target
+        _refresh_path_to(goal)
+        path_timer = 0.65
+    var destination := goal
     if path_index < path_points.size():
         var p := path_points[path_index]
         destination = Vector3(p.x, global_position.y, p.y)
         if Vector2(global_position.x, global_position.z).distance_to(p) < 6.0:
             path_index += 1
-    else:
-        destination = chase_target
     var to_goal := destination - global_position
     to_goal.y = 0.0
     if to_goal.length() < 0.2:
@@ -75,13 +87,15 @@ func _physics_process(delta: float) -> void:
     var desired := atan2(-to_goal.x, -to_goal.z)
     rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
     var gap := _wrapped_distance(global_position, target.global_position)
-    var speed := clampf(chase_speed + gap * 0.035, 27.0, 38.0)
+    var tactical_bonus := 4.0 if pursuit_mode == "interceptor" else 0.0
+    var speed := clampf(chase_speed + gap * 0.035 + tactical_bonus, 23.0, 42.0)
     velocity = -global_transform.basis.z * speed
-    velocity.y = -0.5
+    velocity.y -= 20.0 * delta
     move_and_slide()
+    if is_on_floor():
+        velocity.y = -0.5
     if _wrap_own_position():
         path_timer = 0.0
-
 
 func _wrapped_distance(a: Vector3, b: Vector3) -> float:
     var dx := absf(a.x - b.x)
@@ -89,7 +103,6 @@ func _wrapped_distance(a: Vector3, b: Vector3) -> float:
     dx = minf(dx, WORLD_SIZE - minf(dx, WORLD_SIZE))
     dz = minf(dz, WORLD_SIZE - minf(dz, WORLD_SIZE))
     return Vector2(dx, dz).length()
-
 
 func _make_beacon(local_pos: Vector3, tint: Color) -> OmniLight3D:
     var light := OmniLight3D.new()
@@ -102,18 +115,18 @@ func _make_beacon(local_pos: Vector3, tint: Color) -> OmniLight3D:
     return light
 
 func _refresh_path() -> void:
+    if is_instance_valid(target):
+        _refresh_path_to(_nearest_target_image(target.global_position, global_position))
+
+func _refresh_path_to(goal: Vector3) -> void:
     if not nav_ready:
         return
-    var start := _nearest_road_id(global_position)
-    var target_image := _nearest_target_image(target.global_position, global_position)
-    # AStarGrid2D is bounded to the canonical map. If the shortest route
-    # crosses a world seam, drive directly to the nearest periodic image;
-    # the car itself wraps at the boundary and resumes normal road routing.
-    if absf(target_image.x) > WORLD_HALF or absf(target_image.z) > WORLD_HALF:
+    if absf(goal.x) > WORLD_HALF or absf(goal.z) > WORLD_HALF:
         path_points.clear()
         path_index = 0
         return
-    var finish := _nearest_road_id(target_image)
+    var start := _nearest_road_id(global_position)
+    var finish := _nearest_road_id(goal)
     var ids := nav.get_id_path(start, finish)
     path_points.clear()
     path_index = 0
@@ -133,19 +146,14 @@ func _nearest_road_id(pos: Vector3) -> Vector2i:
         z = clampi(roundi((roundf(wz / 70.0) * 70.0 + 280.0) / 5.0), 0, 112)
     return Vector2i(x, z)
 
-
 func _nearest_target_image(target_pos: Vector3, from_pos: Vector3) -> Vector3:
     var result := target_pos
     var dx := result.x - from_pos.x
     var dz := result.z - from_pos.z
-    if dx > WORLD_HALF:
-        result.x -= WORLD_SIZE
-    elif dx < -WORLD_HALF:
-        result.x += WORLD_SIZE
-    if dz > WORLD_HALF:
-        result.z -= WORLD_SIZE
-    elif dz < -WORLD_HALF:
-        result.z += WORLD_SIZE
+    if dx > WORLD_HALF: result.x -= WORLD_SIZE
+    elif dx < -WORLD_HALF: result.x += WORLD_SIZE
+    if dz > WORLD_HALF: result.z -= WORLD_SIZE
+    elif dz < -WORLD_HALF: result.z += WORLD_SIZE
     return result
 
 func _wrap_own_position() -> bool:
@@ -163,8 +171,7 @@ func _wrap_own_position() -> bool:
     elif p.z < -WORLD_HALF:
         p.z += WORLD_SIZE
         changed = true
-    if changed:
-        global_position = p
+    if changed: global_position = p
     return changed
 
 func _fill_siren_audio() -> void:
@@ -173,8 +180,7 @@ func _fill_siren_audio() -> void:
     var playback := siren_audio.get_stream_playback() as AudioStreamGeneratorPlayback
     if playback == null:
         return
-    var frames := playback.get_frames_available()
-    for _i in range(frames):
+    for _i in range(playback.get_frames_available()):
         var sweep := 0.5 + 0.5 * sin(siren_clock * 3.2)
         var frequency := 640.0 + sweep * 430.0
         siren_phase = fposmod(siren_phase + TAU * frequency / siren_sample_rate, TAU)
