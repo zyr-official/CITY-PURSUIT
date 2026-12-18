@@ -4,6 +4,7 @@ var target: Node3D
 var camera: Camera3D
 var smooth_position := Vector3.ZERO
 var smooth_look := Vector3.ZERO
+var camera_shake := 0.0
 
 func _ready() -> void:
     add_to_group("player_camera_follow")
@@ -22,6 +23,9 @@ func _process(delta: float) -> void:
     var rear_distance := 16.0 + speed_ratio * 1.8
     var height := 18.5 + speed_ratio * 1.2
     var desired := target.global_position - forward * rear_distance + Vector3(0, height, 0)
+    # A restrained speed-dependent camera response adds motion without obscuring the road.
+    camera_shake = lerpf(camera_shake, speed_ratio * 0.055, delta * 3.5)
+    desired += Vector3(sin(Time.get_ticks_msec() * 0.018) * camera_shake, cos(Time.get_ticks_msec() * 0.023) * camera_shake * 0.45, 0.0)
     var look_target := target.global_position + forward * (2.5 + speed_ratio * 2.0) + Vector3(0, 0.6, 0)
     # Prevent the chase camera from passing through nearby buildings or props.
     var query := PhysicsRayQueryParameters3D.create(look_target + Vector3.UP * 1.2, desired)
@@ -34,7 +38,7 @@ func _process(delta: float) -> void:
     smooth_look = smooth_look.lerp(look_target, clampf(delta * 5.0, 0.0, 1.0))
     camera.global_position = smooth_position
     camera.look_at(smooth_look, Vector3.UP)
-    camera.fov = lerpf(camera.fov, 60.0 + speed_ratio * 3.0, delta * 2.0)
+    camera.fov = lerpf(camera.fov, 61.0 + speed_ratio * 8.0, delta * 2.0)
 
 
 func snap_to_target() -> void:
