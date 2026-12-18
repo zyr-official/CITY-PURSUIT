@@ -24,6 +24,7 @@ var service_label: Label
 var service_cooldown := 0.0
 var cash := 0
 var mission_index := 0
+var mission_elapsed := 0.0
 var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
 var checkpoint_marker: MeshInstance3D
 var progression: Node
@@ -1186,24 +1187,54 @@ func _service_station_tick(delta: float) -> void:
 func _mission_tick() -> void:
     if not is_instance_valid(player) or not is_instance_valid(checkpoint_marker):
         return
-    checkpoint_marker.rotate_y(0.85 * get_process_delta_time())
+    var delta := get_process_delta_time()
+    mission_elapsed += delta
+    checkpoint_marker.rotate_y(0.85 * delta)
     var target := mission_points[mission_index]
-    if _wrapped_distance(player.global_position, target) < 8.0:
-        var reward := 250 + mission_index * 100
-        cash += reward
-        run_checkpoints += 1
-        var unlock_message := ""
-        if is_instance_valid(progression) and progression.has_method("award_checkpoint"):
-            unlock_message = progression.call("award_checkpoint")
-        mission_index += 1
-        if mission_index >= mission_points.size():
-            mission_index = 0
-            cash += 1500
-        if is_instance_valid(progression): progression._save()
-        _mission_place_marker()
+    var at_checkpoint := _wrapped_distance(player.global_position, target) < 8.0
+    var requirement := "REACH THE BLUE CHECKPOINT"
+    var condition_met := at_checkpoint
+    match mission_index:
+        1:
+            requirement = "DELIVER WITHIN 60 SECONDS"
+            if mission_elapsed > 60.0:
+                mission_elapsed = 0.0
+            condition_met = at_checkpoint and mission_elapsed <= 60.0
+        2:
+            requirement = "REACH CHECKPOINT WITH 2+ WANTED STARS"
+            condition_met = at_checkpoint and wanted_heat >= 15.0
+        3:
+            requirement = "SURVIVE 20 SECONDS, THEN REACH CHECKPOINT"
+            condition_met = at_checkpoint and mission_elapsed >= 20.0
+        4:
+            requirement = "REACH CHECKPOINT ABOVE 90 KM/H"
+            condition_met = at_checkpoint and absf(player.current_speed) >= 25.0
+        5:
+            requirement = "KEEP VEHICLE HEALTH ABOVE 35%"
+            condition_met = at_checkpoint and player.health >= 35.0
+    objective_label.text = "%s  •  %s" % [mission_titles[mission_index], requirement]
+    if not condition_met:
+        return
+    var completed_index := mission_index
+    var reward := 250 + completed_index * 100
+    cash += reward
+    run_checkpoints += 1
+    var unlock_message := ""
+    if is_instance_valid(progression) and progression.has_method("award_checkpoint"):
+        unlock_message = progression.call("award_checkpoint")
+    mission_index += 1
+    mission_elapsed = 0.0
+    if mission_index >= mission_points.size():
+        mission_index = 0
+        cash += 1500
+    if is_instance_valid(progression):
+        progression.call("_save")
+    _mission_place_marker()
+    if not unlock_message.is_empty():
+        objective_label.text = "UNLOCKED: " + unlock_message
+    else:
         objective_label.text = "%s  •  CHECKPOINT %d/%d  •  +$%d" % [mission_titles[mission_index],mission_index+1,mission_points.size(),reward]
-        if not unlock_message.is_empty():
-            objective_label.text = "UNLOCKED: " + unlock_message
+
 
 func _start() -> void:
     if state == "busted":
