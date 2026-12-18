@@ -39,6 +39,7 @@ func _ready() -> void:
     _street_details()
     _special_city_assets()
     _reference_city_props()
+    _reference_city_environment()
     _vehicles()
     _mission_setup()
     _camera()
@@ -401,6 +402,13 @@ func _special_city_assets() -> void:
     _bench(Vector3(143,0,-137), PI/2.0)
     _planter(Vector3(-7,0,4))
     _planter(Vector3(136,0,-144))
+
+func _reference_city_environment() -> void:
+    var environment_props := Node3D.new()
+    environment_props.name = "ReferenceLoopRoadAndGreenery"
+    environment_props.set_script(load("res://scripts/reference_city.gd"))
+    add_child(environment_props)
+    environment_props.build(self)
 
 func _reference_city_props() -> void:
     # Detailed modular props matching the supplied multi-angle low-poly reference.
