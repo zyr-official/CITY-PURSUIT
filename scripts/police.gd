@@ -28,6 +28,17 @@ func _ready() -> void:
             var dz := absf(wz - roundf(wz / 70.0) * 70.0)
             if dx > 10.0 and dz > 10.0:
                 nav.set_point_solid(Vector2i(x, z), true)
+    # The city is a torus: opposite edge road nodes are physically adjacent.
+    # Connect only cells that are road nodes on both sides of each seam.
+    for i in range(113):
+        var edge_a := Vector2i(0, i)
+        var edge_b := Vector2i(112, i)
+        if not nav.is_point_solid(edge_a) and not nav.is_point_solid(edge_b):
+            nav.connect_points(edge_a, edge_b, true)
+        var edge_c := Vector2i(i, 0)
+        var edge_d := Vector2i(i, 112)
+        if not nav.is_point_solid(edge_c) and not nav.is_point_solid(edge_d):
+            nav.connect_points(edge_c, edge_d, true)
     nav_ready = true
     red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
     blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
@@ -59,13 +70,21 @@ func _physics_process(delta: float) -> void:
         return
     var desired := atan2(-to_goal.x, -to_goal.z)
     rotation.y = lerp_angle(rotation.y, desired, clampf(delta * steering_rate, 0.0, 1.0))
-    var gap := global_position.distance_to(chase_target)
+    var gap := _wrapped_distance(global_position, target.global_position)
     var speed := clampf(chase_speed + gap * 0.035, 27.0, 38.0)
     velocity = -global_transform.basis.z * speed
     velocity.y = -0.5
     move_and_slide()
     if _wrap_own_position():
         path_timer = 0.0
+
+
+func _wrapped_distance(a: Vector3, b: Vector3) -> float:
+    var dx := absf(a.x - b.x)
+    var dz := absf(a.z - b.z)
+    dx = minf(dx, WORLD_SIZE - minf(dx, WORLD_SIZE))
+    dz = minf(dz, WORLD_SIZE - minf(dz, WORLD_SIZE))
+    return Vector2(dx, dz).length()
 
 
 func _make_beacon(local_pos: Vector3, tint: Color) -> OmniLight3D:
