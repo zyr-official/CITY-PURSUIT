@@ -45,6 +45,21 @@ var _box_shape_cache: Dictionary = {}
 var day_clock := 0.0
 var escape_timer := 0.0
 var wanted_heat := 0.0
+var run_started := false
+var run_start_cash := 0
+var run_distance := 0.0
+var run_peak_speed := 0.0
+var run_peak_wanted := 0
+var run_checkpoints := 0
+var run_collisions := 0
+var last_run_position := Vector3.ZERO
+var last_damage_level := 0
+var fps_sample_time := 0.0
+var fps_sample_total := 0.0
+var fps_sample_frames := 0
+var auto_quality := true
+var garage_menu_button: Button
+var quality_menu_button: Button
 
 func _ready() -> void:
     rng.randomize()
@@ -76,15 +91,32 @@ func _ready() -> void:
     progression.setup(self, player, get_node("HUD"))
     _menu()
     _pause_world(true)
+    if OS.has_feature("mobile"):
+        graphics_high = false
+        _apply_graphics_quality()
     title_label.text = "CITY PURSUIT"
-    message_label.text = "OPEN CITY • FREE DRIVE • POLICE CHASE\nExplore the streets, avoid traffic and lose the patrol."
-    start_button.text = "ENTER THE CITY"
+    message_label.text = "OPEN WORLD  •  HIGH-SPEED CHASES\nBuild your garage. Escape the patrol. Own the streets."
+    start_button.text = "START CHASE"
+    if is_instance_valid(garage_menu_button):
+        garage_menu_button.text = "VEHICLE COLLECTION"
     overlay.visible = true
 
 func _process(delta: float) -> void:
+    _quality_monitor(delta)
     if state != "playing": return
     clock += delta
     _day_night(delta)
+    var current_pos: Vector3 = player.global_position
+    var dx := absf(current_pos.x - last_run_position.x)
+    var dz := absf(current_pos.z - last_run_position.z)
+    dx = minf(dx, WORLD_SIZE - minf(dx, WORLD_SIZE))
+    dz = minf(dz, WORLD_SIZE - minf(dz, WORLD_SIZE))
+    run_distance += Vector2(dx, dz).length()
+    last_run_position = current_pos
+    run_peak_speed = maxf(run_peak_speed, absf(player.current_speed) * 3.6)
+    if player.damage_level > last_damage_level:
+        run_collisions += player.damage_level - last_damage_level
+        last_damage_level = player.damage_level
     speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
@@ -114,6 +146,7 @@ func _process(delta: float) -> void:
     if wanted_heat > 13.0 or d < 65.0: stars = 2
     if wanted_heat > 30.0 or d < 28.0: stars = 3
     if wanted_heat > 62.0: stars = 4
+    run_peak_wanted = maxi(run_peak_wanted, stars)
     info_label.text = ("POLICE LOST" if stars == 0 else "WANTED " + "★".repeat(stars)) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
     _update_backup_police(stars)
     _update_helicopter(stars, delta)
@@ -123,10 +156,7 @@ func _process(delta: float) -> void:
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
         _pause_world(true)
-        title_label.text = "BUSTED"
-        message_label.text = "The patrol caught you. Try another route and use the handbrake."
-        start_button.text = "RESTART"
-        overlay.visible = true
+        _show_chase_results("BUSTED")
 
 func _update_backup_police(stars: int) -> void:
     # A second patrol joins only after the chase escalates, avoiding the
@@ -1331,8 +1361,8 @@ func _menu() -> void:
     layer.add_child(overlay)
     var box:=VBoxContainer.new()
     box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    box.position=Vector2(-220,-130); box.size=Vector2(440,260)
-    box.add_theme_constant_override("separation",18)
+    box.position=Vector2(-225,-190); box.size=Vector2(450,380)
+    box.add_theme_constant_override("separation",14)
     overlay.add_child(box)
     title_label=Label.new()
     title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -1346,8 +1376,18 @@ func _menu() -> void:
     start_button=Button.new()
     start_button.custom_minimum_size=Vector2(0,56)
     box.add_child(start_button); start_button.pressed.connect(_start)
+    garage_menu_button = Button.new()
+    garage_menu_button.text = "VEHICLE COLLECTION"
+    garage_menu_button.custom_minimum_size = Vector2(0, 48)
+    box.add_child(garage_menu_button)
+    garage_menu_button.pressed.connect(_open_garage_from_menu)
+    quality_menu_button = Button.new()
+    quality_menu_button.text = "GRAPHICS: AUTO / LOW"
+    quality_menu_button.custom_minimum_size = Vector2(0, 44)
+    box.add_child(quality_menu_button)
+    quality_menu_button.pressed.connect(_toggle_graphics_quality)
     var restart:=Button.new()
-    restart.text="RESTART"; restart.custom_minimum_size=Vector2(0,48)
+    restart.text="RESTART"; restart.custom_minimum_size=Vector2(0,44)
     box.add_child(restart); restart.pressed.connect(_restart)
 
 func _mission_setup() -> void:
@@ -1429,6 +1469,11 @@ func _mission_tick() -> void:
     if _wrapped_distance(player.global_position, target) < 8.0:
         var reward := 250 + mission_index * 100
         cash += reward
+        run_checkpoints += 1
+        if is_instance_valid(progression) and progression.has_method("award_checkpoint"):
+            var unlock_message: String = progression.call("award_checkpoint")
+            if not unlock_message.is_empty():
+                message_label.text = unlock_message
         mission_index += 1
         if mission_index >= mission_points.size():
             mission_index = 0
@@ -1438,23 +1483,78 @@ func _mission_tick() -> void:
         objective_label.text = "%s  •  CHECKPOINT %d/%d  •  +$%d" % [mission_titles[mission_index],mission_index+1,mission_points.size(),reward]
 
 func _start() -> void:
-    if state=="busted":
-        _restart(); return
-    state="playing"; overlay.visible=false; _pause_world(false)
+    if state == "busted":
+        _restart()
+        return
+    if not run_started:
+        _begin_run()
+    state = "playing"
+    overlay.visible = false
+    _pause_world(false)
+
+func _begin_run() -> void:
+    run_started = true
+    run_start_cash = cash
+    run_distance = 0.0
+    run_peak_speed = 0.0
+    run_peak_wanted = 0
+    run_checkpoints = 0
+    run_collisions = 0
+    clock = 0.0
+    last_run_position = player.global_position
+    last_damage_level = player.damage_level
+
+func _show_chase_results(result_title: String) -> void:
+    title_label.text = result_title
+    var earned := maxi(0, cash - run_start_cash)
+    message_label.text = "CHASE REPORT\\nTIME  %02d:%02d     DISTANCE  %.1f KM\\nTOP SPEED  %d KM/H     MAX WANTED  %d/4\\nCHECKPOINTS  %d     IMPACTS  %d\\nREWARDS EARNED  $%d" % [int(clock / 60.0), int(clock) % 60, run_distance / 1000.0, int(run_peak_speed), run_peak_wanted, run_checkpoints, run_collisions, earned]
+    start_button.text = "RUN AGAIN"
+    overlay.visible = true
+    run_started = false
+
+func _open_garage_from_menu() -> void:
+    if not is_instance_valid(progression):
+        return
+    state = "playing"
+    overlay.visible = false
+    progression.call("_open")
 
 func _toggle_graphics_quality() -> void:
     graphics_high = not graphics_high
+    auto_quality = false
+    _apply_graphics_quality()
+
+func _apply_graphics_quality() -> void:
     if is_instance_valid(world_environment) and world_environment.environment != null:
         world_environment.environment.glow_enabled = graphics_high
+        world_environment.environment.ssr_enabled = graphics_high
     if is_instance_valid(sun_light):
         sun_light.shadow_enabled = graphics_high
-        sun_light.directional_shadow_max_distance = 110.0 if graphics_high else 55.0
-    if graphics_high:
-        get_viewport().msaa_3d = Viewport.MSAA_2X
-        graphics_button.text = "GFX: HIGH"
-    else:
-        get_viewport().msaa_3d = Viewport.MSAA_DISABLED
-        graphics_button.text = "GFX: LOW"
+        sun_light.directional_shadow_max_distance = 85.0 if graphics_high else 38.0
+    get_viewport().msaa_3d = Viewport.MSAA_2X if graphics_high else Viewport.MSAA_DISABLED
+    if is_instance_valid(graphics_button):
+        graphics_button.text = "GFX: HIGH" if graphics_high else "GFX: LOW"
+    if is_instance_valid(quality_menu_button):
+        quality_menu_button.text = "GRAPHICS: HIGH" if graphics_high else "GRAPHICS: LOW"
+
+func _quality_monitor(delta: float) -> void:
+    if not auto_quality:
+        return
+    fps_sample_time += delta
+    fps_sample_total += Engine.get_frames_per_second()
+    fps_sample_frames += 1
+    if fps_sample_time < 3.0:
+        return
+    var average_fps := fps_sample_total / maxf(float(fps_sample_frames), 1.0)
+    if average_fps < 34.0 and graphics_high:
+        graphics_high = false
+        _apply_graphics_quality()
+    elif average_fps > 54.0 and not graphics_high and not OS.has_feature("mobile"):
+        graphics_high = true
+        _apply_graphics_quality()
+    fps_sample_time = 0.0
+    fps_sample_total = 0.0
+    fps_sample_frames = 0
 
 
 func _pause() -> void:
@@ -1471,6 +1571,11 @@ func _restart() -> void:
 func _pause_world(paused: bool) -> void:
     if is_instance_valid(player): player.set_physics_process(not paused)
     if is_instance_valid(police): police.set_physics_process(not paused)
+    for n in [backup_police, special_police]:
+        if is_instance_valid(n):
+            n.set_physics_process(not paused)
+    if is_instance_valid(police_helicopter):
+        police_helicopter.set_process(not paused)
     for n in get_tree().get_nodes_in_group("traffic"):
         n.set_physics_process(not paused)
 
