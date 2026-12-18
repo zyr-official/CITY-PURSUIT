@@ -36,11 +36,14 @@ func _physics_process(delta: float) -> void:
         if throttle > 0.0:
             current_speed = move_toward(current_speed, MAX_SPEED, ACCEL * throttle * delta)
         elif braking > 0.0:
-            current_speed = move_toward(current_speed, 0.0, BRAKE * braking * delta)
+            if current_speed > 1.0:
+                current_speed = move_toward(current_speed, 0.0, BRAKE * braking * delta)
+            else:
+                current_speed = move_toward(current_speed, -11.0, 12.0 * braking * delta)
         else:
             current_speed = move_toward(current_speed, 0.0, 3.2 * delta)
 
-    var speed_factor := clampf(current_speed / 9.0, 0.0, 1.0)
+    var speed_factor := clampf(absf(current_speed) / 9.0, 0.0, 1.0)
     var turn_power := TURN * (0.25 + speed_factor * 0.95)
     if handbrake:
         turn_power *= 1.55
@@ -54,7 +57,7 @@ func _physics_process(delta: float) -> void:
     var right := global_transform.basis.x
     var forward_speed := velocity.dot(forward)
     var lateral_speed := velocity.dot(right)
-    var desired_lateral := steer * current_speed * (0.10 if not handbrake else 0.34)
+    var desired_lateral := steer * absf(current_speed) * (0.10 if not handbrake else 0.34)
     lateral_speed = move_toward(lateral_speed, desired_lateral, (GRIP if not handbrake else 1.5) * delta * maxf(current_speed, 4.0))
     velocity = forward * current_speed + right * lateral_speed
     velocity.y = -0.5
