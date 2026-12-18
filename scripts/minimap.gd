@@ -12,8 +12,12 @@ func _process(_delta: float) -> void:
     queue_redraw()
 
 func _world_to_map(world: Vector3, center: Vector3) -> Vector2:
+    var dx := world.x - center.x
+    var dz := world.z - center.z
+    dx = fposmod(dx + 280.0, 560.0) - 280.0
+    dz = fposmod(dz + 280.0, 560.0) - 280.0
     var scale := size.x / (RANGE_METERS * 2.0)
-    return size * 0.5 + Vector2(world.x-center.x, world.z-center.z) * scale
+    return size * 0.5 + Vector2(dx, dz) * scale
 
 func _draw() -> void:
     var rect := Rect2(Vector2.ZERO,size)
@@ -23,7 +27,7 @@ func _draw() -> void:
         return
     var center := target.global_position
     var scale := size.x / (RANGE_METERS * 2.0)
-    for road in range(-3,4):
+    for road in range(-4,5):
         var offset := float(road) * 70.0
         var px := size.x*0.5 + (offset-center.x)*scale
         var py := size.y*0.5 + (offset-center.z)*scale
