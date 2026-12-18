@@ -143,7 +143,7 @@ func _build_city() -> void:
             _add_box(self, Vector3(x, h - 0.05, z), Vector3(w + 0.35, 0.18, d + 0.35), Color(0.28, 0.32, 0.38), false)
     for z in range(-1060, 70, 56):
         for side in [-1.0, 1.0]:
-            var lamp_x := side * 7.8
+            var lamp_x: float = side * 7.8
             _add_box(self, Vector3(lamp_x, 2.8, z), Vector3(0.12, 5.6, 0.12), Color(0.12, 0.14, 0.17), false)
             _add_box(self, Vector3(lamp_x - side * 0.65, 5.55, z), Vector3(1.35, 0.12, 0.12), Color(0.12, 0.14, 0.17), false)
             _add_box(self, Vector3(lamp_x - side * 1.2, 5.48, z), Vector3(0.38, 0.16, 0.34), Color(1.0, 0.82, 0.52), false)
