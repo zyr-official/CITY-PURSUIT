@@ -102,7 +102,7 @@ func _flower_patch(world: Node3D, p: Vector3) -> void:
         var x := rng.randf_range(-3.5,3.5)
         var z := rng.randf_range(-2.2,2.2)
         _cylinder(world, p + Vector3(x,0.22,z), 0.025,0.035,0.42,Color(0.20,0.42,0.12),5)
-        var petal := [Color(1.0,0.78,0.2),Color(0.96,0.46,0.58),Color(0.95,0.91,0.75)][i%3]
+        var petal: Color = [Color(1.0,0.78,0.2),Color(0.96,0.46,0.58),Color(0.95,0.91,0.75)][i%3]
         _sphere(world, p + Vector3(x,0.46,z), Vector3(0.16,0.12,0.16), petal)
 
 func _planter(world: Node3D, p: Vector3) -> void:
