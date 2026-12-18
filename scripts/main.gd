@@ -120,6 +120,9 @@ func _update_backup_police(stars: int) -> void:
         if is_instance_valid(backup_police):
             backup_police.queue_free()
             backup_police = null
+        if is_instance_valid(special_police):
+            special_police.queue_free()
+            special_police = null
         return
     if not is_instance_valid(backup_police) and is_instance_valid(player):
         var forward: Vector3 = -player.global_transform.basis.z
