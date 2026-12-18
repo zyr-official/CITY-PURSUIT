@@ -244,6 +244,7 @@ func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterB
     var packed := load(model_path) as PackedScene
     if packed != null:
         var model := packed.instantiate() as Node3D
+        model.name = "VehicleVisual"
         model.rotation.y = PI
         c.add_child(model)
     else:
