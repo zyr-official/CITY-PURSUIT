@@ -9,6 +9,7 @@ var status_label: Label
 var overlay: ColorRect
 var overlay_title: Label
 var overlay_message: Label
+var resume_button: Button
 var elapsed_time := 0.0
 var close_time := 0.0
 var escape_time := 0.0
@@ -30,6 +31,12 @@ func _ready() -> void:
     _build_camera()
     _build_hud()
     _build_game_overlay()
+    game_state = "ready"
+    _set_world_running(false)
+    overlay_title.text = "CITY PURSUIT"
+    overlay_message.text = "Dodge traffic, build speed and keep the police far behind. Hold the touch buttons to drive."
+    resume_button.text = "START PURSUIT"
+    overlay.visible = true
 
 func _process(delta: float) -> void:
     if game_state != "playing":
@@ -249,8 +256,8 @@ func _build_game_overlay() -> void:
     overlay_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     overlay_message.add_theme_font_size_override("font_size", 18)
     center.add_child(overlay_message)
-    var resume_button := Button.new()
-    resume_button.text = "CONTINUE"
+    resume_button = Button.new()
+    resume_button.text = "START PURSUIT"
     resume_button.custom_minimum_size = Vector2(0, 54)
     center.add_child(resume_button)
     resume_button.pressed.connect(_resume_game)
@@ -266,14 +273,16 @@ func _toggle_pause() -> void:
         _set_world_running(false)
         overlay_title.text = "PAUSED"
         overlay_message.text = "Take a breath. The police are still after you."
+        resume_button.text = "CONTINUE"
         overlay.visible = true
     elif game_state == "paused":
         _resume_game()
 
 func _resume_game() -> void:
-    if game_state != "paused":
+    if game_state != "paused" and game_state != "ready":
         return
     game_state = "playing"
+    resume_button.text = "CONTINUE"
     overlay.visible = false
     _set_world_running(true)
 
