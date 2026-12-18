@@ -63,7 +63,7 @@ void fragment() {
     float window_area = window_mask * wall_face;
     vec3 color = mix(wall, glass, window_area);
     vec3 frame_color = mix(base_tint.rgb * 0.48, vec3(0.68,0.72,0.72), 0.48);
-    color = mix(color, frame_color, max(frame_mask,mullion_v*0.8,mullion_h*0.8) * wall_face);
+    color = mix(color, frame_color, max(frame_mask,max(mullion_v*0.8,mullion_h*0.8)) * wall_face);
     float slab_line = 1.0 - smoothstep(0.012,0.04,abs(fract(world_position.y/3.5)-0.08));
     color = mix(color, base_tint.rgb*0.72, slab_line * wall_face * 0.16);
     ALBEDO = color;
