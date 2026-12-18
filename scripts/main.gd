@@ -313,6 +313,79 @@ func _street_details() -> void:
     lane_material.roughness = 0.9
     lane_instance.material_override = lane_material
     add_child(lane_instance)
+    # Zebra crossings, stop bars and parking-bay markings are instanced
+    # in a single draw-friendly batch for mobile rendering.
+    var marking_mesh := BoxMesh.new()
+    marking_mesh.size = Vector3(1.05,0.035,0.42)
+    var marking_multi := MultiMesh.new()
+    marking_multi.transform_format = MultiMesh.TRANSFORM_3D
+    marking_multi.mesh = marking_mesh
+    var marking_transforms: Array[Transform3D] = []
+    for ix in range(-RADIUS,RADIUS+1):
+        for iz in range(-RADIUS,RADIUS+1):
+            var cx := float(ix)*BLOCK
+            var cz := float(iz)*BLOCK
+            for side in [-1.0,1.0]:
+                for stripe in range(7):
+                    var across := -6.0 + float(stripe)*2.0
+                    marking_transforms.append(Transform3D(Basis(),Vector3(cx+across,0.055,cz+side*10.0)))
+                    marking_transforms.append(Transform3D(Basis(Vector3.UP,PI/2.0),Vector3(cx+side*10.0,0.055,cz+across)))
+            # Stop lines before each zebra crossing.
+            var stop_mesh := BoxMesh.new()
+            stop_mesh.size = Vector3(0.18,0.035,13.0)
+            var stop_a := MeshInstance3D.new()
+            stop_a.mesh = stop_mesh
+            stop_a.position = Vector3(cx-10.0,0.055,cz)
+            stop_a.material_override = lane_material
+            add_child(stop_a)
+            var stop_b := MeshInstance3D.new()
+            stop_b.mesh = stop_mesh
+            stop_b.position = Vector3(cx+10.0,0.055,cz)
+            stop_b.material_override = lane_material
+            add_child(stop_b)
+    marking_multi.instance_count = marking_transforms.size()
+    for idx in range(marking_transforms.size()):
+        marking_multi.set_instance_transform(idx,marking_transforms[idx])
+    var crossing_instance := MultiMeshInstance3D.new()
+    crossing_instance.multimesh = marking_multi
+    var crossing_material := StandardMaterial3D.new()
+    crossing_material.albedo_color = Color(0.88,0.89,0.83)
+    crossing_material.roughness = 0.94
+    crossing_instance.material_override = crossing_material
+    add_child(crossing_instance)
+
+    # Manhole covers and storm-water grates add small but readable road detail.
+    var manhole_mesh := CylinderMesh.new()
+    manhole_mesh.top_radius = 0.62
+    manhole_mesh.bottom_radius = 0.62
+    manhole_mesh.height = 0.045
+    manhole_mesh.radial_segments = 16
+    var manhole_material := StandardMaterial3D.new()
+    manhole_material.albedo_color = Color(0.19,0.21,0.22)
+    manhole_material.roughness = 0.98
+    for ix in range(-RADIUS,RADIUS+1):
+        for iz in range(-RADIUS,RADIUS+1):
+            var cx := float(ix)*BLOCK
+            var cz := float(iz)*BLOCK
+            var cover := MeshInstance3D.new()
+            cover.mesh = manhole_mesh
+            cover.position = Vector3(cx+5.7,0.052,cz+5.7)
+            cover.material_override = manhole_material
+            add_child(cover)
+            for side in [-1.0,1.0]:
+                var grate := _box(self,Vector3(cx+side*10.1,0.06,cz-17.0),Vector3(0.42,0.045,1.45),Color(0.12,0.14,0.15),false)
+                grate.find_child("MeshInstance3D",true,false).material_override = manhole_material
+
+    # Raised curb lips and tactile paving at selected sidewalk corners.
+    for ix in range(-RADIUS,RADIUS+1):
+        for iz in range(-RADIUS,RADIUS+1):
+            var cx := float(ix)*BLOCK
+            var cz := float(iz)*BLOCK
+            for corner in [Vector2(-1,-1),Vector2(1,1)]:
+                var curb := Vector3(cx+corner.x*11.4,0.13,cz+corner.y*11.4)
+                _box(self,curb,Vector3(2.2,0.16,2.2),Color(0.76,0.73,0.65),false)
+                _box(self,curb+Vector3(0,0.095,0),Vector3(1.55,0.025,1.55),Color(0.88,0.69,0.25),false)
+
     # Signal heads at selected junction corners; emissive lenses remain readable at night.
     for ix in range(-RADIUS,RADIUS+1):
         for iz in range(-RADIUS,RADIUS+1):
