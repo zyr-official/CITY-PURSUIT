@@ -204,12 +204,31 @@ func _street_details() -> void:
         for side in [-1.0,1.0]:
             _box(self,Vector3(road_pos + side * 11.4,0.015,0),Vector3(2.2,0.12,560),sidewalk_mat,false)
             _box(self,Vector3(0,0.015,road_pos + side * 11.4),Vector3(560,0.12,2.2),sidewalk_mat,false)
+    var lane_mesh := BoxMesh.new()
+    lane_mesh.size = Vector3(0.13,0.025,4.0)
+    var lane_multi := MultiMesh.new()
+    lane_multi.transform_format = MultiMesh.TRANSFORM_3D
+    lane_multi.mesh = lane_mesh
+    var lane_transforms: Array[Transform3D] = []
+    for i in range(-RADIUS,RADIUS+1):
+        var road_pos := float(i) * BLOCK
+        for side in [-1.0,1.0]:
             for segment in range(-27,28):
                 var along := float(segment) * 10.0 + 5.0
                 if absf(fposmod(along + 35.0, BLOCK) - 35.0) < 11.0:
                     continue
-                _box(self,Vector3(road_pos + side * 4.25,0.035,along),Vector3(0.13,0.025,4.0),lane_mat,false)
-                _box(self,Vector3(along,0.035,road_pos + side * 4.25),Vector3(4.0,0.025,0.13),lane_mat,false)
+                lane_transforms.append(Transform3D(Basis(),Vector3(road_pos + side * 4.25,0.035,along)))
+                lane_transforms.append(Transform3D(Basis(Vector3.UP,PI/2.0),Vector3(along,0.035,road_pos + side * 4.25)))
+    lane_multi.instance_count = lane_transforms.size()
+    for idx in range(lane_transforms.size()):
+        lane_multi.set_instance_transform(idx,lane_transforms[idx])
+    var lane_instance := MultiMeshInstance3D.new()
+    lane_instance.multimesh = lane_multi
+    var lane_material := StandardMaterial3D.new()
+    lane_material.albedo_color = lane_mat
+    lane_material.roughness = 0.9
+    lane_instance.material_override = lane_material
+    add_child(lane_instance)
     # Signal heads at selected junction corners; emissive lenses remain readable at night.
     for ix in range(-RADIUS,RADIUS+1):
         for iz in range(-RADIUS,RADIUS+1):
