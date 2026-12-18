@@ -887,6 +887,8 @@ func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D
     mi.material_override = mat
     if s.x * s.y * s.z < 90.0:
         mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        mi.visibility_range_end = 260.0
+        mi.visibility_range_end_margin = 18.0
     root.add_child(mi)
     root.position = p
     parent.add_child(root)
