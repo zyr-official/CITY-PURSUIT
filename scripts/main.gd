@@ -24,6 +24,7 @@ var mission_index := 0
 var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
 var checkpoint_marker: MeshInstance3D
 var progression: Node
+var backup_police: Node3D
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
 var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
@@ -89,6 +90,7 @@ func _process(delta: float) -> void:
     if d < 28.0: stars = 3
     if d > 150.0: stars = 0
     info_label.text = ("POLICE LOST" if stars == 0 else "WANTED " + "★".repeat(stars)) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
+    _update_backup_police(stars)
     cash_label.text = "$ %d" % cash
     if d < 3.4 or player.health <= 0.0:
         state = "busted"
@@ -97,6 +99,30 @@ func _process(delta: float) -> void:
         message_label.text = "The patrol caught you. Try another route and use the handbrake."
         start_button.text = "RESTART"
         overlay.visible = true
+
+func _update_backup_police(stars: int) -> void:
+    # A second patrol joins only after the chase escalates, avoiding the
+    # permanent CPU and navigation cost of extra police on low-end phones.
+    if stars < 2:
+        if is_instance_valid(backup_police):
+            backup_police.queue_free()
+            backup_police = null
+        return
+    if not is_instance_valid(backup_police) and is_instance_valid(player):
+        var forward := -player.global_transform.basis.z
+        var side := player.global_transform.basis.x
+        var spawn := player.global_position + forward * 52.0 + side * 9.0
+        spawn.y = 0.03
+        spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
+        spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
+        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "variant_police")
+        backup_police.name = "BackupPolice"
+        backup_police.set_script(load("res://scripts/police.gd"))
+        backup_police.set("target", player)
+    elif is_instance_valid(backup_police):
+        backup_police.set("target", player)
+        backup_police.set("chase_speed", 32.0 if stars >= 3 else 27.0)
+
 
 func _wrapped_distance(a: Vector3, b: Vector3) -> float:
     var dx := absf(a.x - b.x)
