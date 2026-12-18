@@ -32,6 +32,11 @@ var escape_timer := 0.0
 
 func _ready() -> void:
     rng.randomize()
+    # One shared static body keeps hundreds of city collision shapes out of
+    # hundreds of separate physics bodies on mobile devices.
+    static_world_body = StaticBody3D.new()
+    static_world_body.name = "WorldStaticCollision"
+    add_child(static_world_body)
     _input_setup()
     _environment()
     _make_asphalt_material()
@@ -63,7 +68,9 @@ func _process(delta: float) -> void:
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
     _mission_tick()
-    var d: float = player.global_position.distance_to(police.global_position)
+    # Distance must respect the wrapped world seam, otherwise the HUD and
+    # escape logic think a nearby police car is 560m away after a wrap.
+    var d: float = _wrapped_distance(player.global_position, police.global_position)
     if d > 160.0:
         escape_timer += delta
         if escape_timer >= 8.0:
@@ -85,6 +92,14 @@ func _process(delta: float) -> void:
         message_label.text = "The patrol caught you. Try another route and use the handbrake."
         start_button.text = "RESTART"
         overlay.visible = true
+
+func _wrapped_distance(a: Vector3, b: Vector3) -> float:
+    var dx := absf(a.x - b.x)
+    var dz := absf(a.z - b.z)
+    dx = minf(dx, WORLD_SIZE - minf(dx, WORLD_SIZE))
+    dz = minf(dz, WORLD_SIZE - minf(dz, WORLD_SIZE))
+    return Vector2(dx, dz).length()
+
 
 func _input_setup() -> void:
     _key("accelerate", KEY_W); _key("accelerate", KEY_UP)
@@ -830,22 +845,33 @@ func _add_player_headlights(vehicle: Node3D) -> void:
         vehicle.add_child(lamp)
 
 func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D:
-    var root: Node3D
+    # Visual nodes stay lightweight; solid world geometry shares one physics
+    # body instead of allocating a StaticBody3D for every building/road segment.
+    var root := Node3D.new()
     if solid:
-        var body:=StaticBody3D.new()
-        var cs:=CollisionShape3D.new()
-        var sh:=BoxShape3D.new()
-        sh.size=s; cs.shape=sh
-        body.add_child(cs); root=body
-    else:
-        root=Node3D.new()
-    var mi:=MeshInstance3D.new()
-    var mesh:=BoxMesh.new()
-    mesh.size=s; mi.mesh=mesh
-    var mat:=StandardMaterial3D.new()
-    mat.albedo_color=col; mat.roughness=0.85
-    mi.material_override=mat
-    root.add_child(mi); root.position=p; parent.add_child(root)
+        var cs := CollisionShape3D.new()
+        var sh := BoxShape3D.new()
+        sh.size = s
+        cs.shape = sh
+        if parent == self and is_instance_valid(static_world_body):
+            cs.position = p
+            static_world_body.add_child(cs)
+        else:
+            var body := StaticBody3D.new()
+            body.position = p
+            body.add_child(cs)
+            parent.add_child(body)
+    var mi := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = s
+    mi.mesh = mesh
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = col
+    mat.roughness = 0.85
+    mi.material_override = mat
+    root.add_child(mi)
+    root.position = p
+    parent.add_child(root)
     return root
 
 func _box_mat(parent: Node3D,p: Vector3,s: Vector3,mat: Material) -> void:
