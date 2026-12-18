@@ -6,7 +6,8 @@ var steering_rate := 3.4
 var path_timer := 0.0
 var path_points: Array[Vector2] = []
 var path_index := 0
-var nav := AStarGrid2D.new()
+static var shared_nav: AStarGrid2D
+var nav: AStarGrid2D
 var nav_ready := false
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
@@ -21,19 +22,24 @@ const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
 
 func _ready() -> void:
-    nav.region = Rect2i(0, 0, 113, 113)
-    nav.cell_size = Vector2(5, 5)
-    nav.offset = Vector2(-280, -280)
-    nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-    nav.update()
-    for x in range(113):
-        for z in range(113):
-            var wx := float(x) * 5.0 - 280.0
-            var wz := float(z) * 5.0 - 280.0
-            var dx := absf(wx - roundf(wx / 70.0) * 70.0)
-            var dz := absf(wz - roundf(wz / 70.0) * 70.0)
-            if dx > 10.0 and dz > 10.0:
-                nav.set_point_solid(Vector2i(x, z), true)
+    # All patrol units share one immutable road grid instead of allocating
+    # and filling a 113x113 AStar map for every backup vehicle.
+    if shared_nav == null:
+        shared_nav = AStarGrid2D.new()
+        shared_nav.region = Rect2i(0, 0, 113, 113)
+        shared_nav.cell_size = Vector2(5, 5)
+        shared_nav.offset = Vector2(-280, -280)
+        shared_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+        shared_nav.update()
+        for x in range(113):
+            for z in range(113):
+                var wx := float(x) * 5.0 - 280.0
+                var wz := float(z) * 5.0 - 280.0
+                var dx := absf(wx - roundf(wx / 70.0) * 70.0)
+                var dz := absf(wz - roundf(wz / 70.0) * 70.0)
+                if dx > 10.0 and dz > 10.0:
+                    shared_nav.set_point_solid(Vector2i(x, z), true)
+    nav = shared_nav
     nav_ready = true
     flank_sign = -1.0 if randi() % 2 == 0 else 1.0
     red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
