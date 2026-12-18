@@ -1,368 +1,253 @@
 # CITY-PURSUIT — Event Bus Contract
 
-**Status:** Contract for the current `scripts/core/event_bus.gd`  
-**Engine:** Godot 4.3 / GDScript 2.0  
-**Global node name (planned):** `EventBus`  
-**Rule:** This document lists the signals currently declared in the EventBus script. It does not silently add proposed future events.
+**Engine target:** Godot 4.3 / GDScript 2.0  
+**Source of truth:** `scripts/core/event_bus.gd` on the documentation commit  
+**Intended Autoload name:** `EventBus`  
+**Current inventory:** 30 existing signals, 2 helper methods  
+**Status labels:** `[EXISTS]` means declared in the current script. `[TODO - Phase X]` means a proposal only; it is not implemented and must not be emitted or connected until approved and added to the script.
+
+> Preservation rule: every existing signal listed below must remain available. No existing signal may be removed or silently renamed. Any future signature change requires explicit approval and a coordinated migration. This documentation task does not modify GDScript.
 
 ## 1. Contract rules
 
-- EventBus is a transport contract, not a state store. The system that owns a value remains authoritative.
-- Signal names, parameter order and parameter types are API. Renaming or changing them requires updating this document and all subscribers in the same change.
-- Emit only after the owning system has validated and committed the state transition.
-- Use lightweight values. Do not pass Nodes, scene trees, Resources containing mutable runtime state, or UI references through global signals.
-- Subscribers must connect once and disconnect when their lifecycle ends. Avoid duplicate connections.
-- Subscribers must tolerate events arriving when their presentation scene is not active.
-- Event handlers should be short and non-blocking. Defer expensive work and apply per-frame budgets.
-- Do not create circular emit/subscribe loops. A subscriber should not re-emit the same event without a clear ownership transition.
-- Signals are synchronous in Godot. Do not assume an event is queued or delivered on another thread.
-- EventBus is intended to be registered as an Autoload named `EventBus` during integration. The current documentation does not mean that Autoload registration has already been performed.
-
-## 2. Lifecycle events
-
-### `game_started()`
-**Parameters:** none  
-**Emitter/owner:** Game/session lifecycle owner.  
-**Meaning:** A gameplay session has entered its active state.  
-**Subscribers:** HUD, audio manager, mission/session presentation and performance monitor.  
-**Rules:** Emit once per session start, not on every frame or scene redraw.
-
-### `game_paused()`
-**Parameters:** none  
-**Emitter/owner:** Game lifecycle owner.  
-**Meaning:** Gameplay has transitioned into the paused state.  
-**Subscribers:** Audio manager, HUD/pause presentation and systems that need to suspend cosmetic work.  
-**Rules:** Emit after pause state is committed.
-
-### `game_resumed()`
-**Parameters:** none  
-**Emitter/owner:** Game lifecycle owner.  
-**Meaning:** Gameplay has resumed from pause.  
-**Subscribers:** Audio manager, HUD and time-sensitive presentation systems.  
-**Rules:** Emit after the game is active again.
-
-### `game_over(reason: String)`
-**Parameters:**
-- `reason` — human-readable or stable reason identifier describing why the session ended.
-
-**Emitter/owner:** Game/session lifecycle owner.  
-**Meaning:** The current gameplay session has ended.  
-**Subscribers:** Results UI, audio manager, mission/session coordinator and save/progression layer.  
-**Rules:** Emit once per session. Prefer stable reason identifiers for programmatic handling; localize text in presentation.
-
-## 3. Player and arcade-driving events
-
-### `player_speed_changed(speed_kmh: float)`
-**Parameters:**
-- `speed_kmh` — current player speed in kilometers per hour; non-negative display magnitude unless the game explicitly adopts signed reverse speed.
-
-**Emitter/owner:** Player vehicle movement controller or its state adapter.  
-**Meaning:** Player speed changed enough to update presentation.  
-**Subscribers:** Speedometer, HUD, audio state adapter and gameplay systems that explicitly need speed changes.  
-**Rules:** Do not emit redundant identical values every physics tick. Throttle updates to a useful UI/audio cadence.
-
-### `player_drift_changed(is_drifting: bool, intensity: float)`
-**Parameters:**
-- `is_drifting` — whether the player is currently considered to be drifting.
-- `intensity` — normalized drift intensity, conventionally 0.0–1.0.
-
-**Emitter/owner:** Vehicle drift component.  
-**Meaning:** Drift state or meaningful drift intensity changed.  
-**Subscribers:** HUD/score system, drift smoke and vehicle audio.  
-**Rules:** Clamp intensity to its documented range. Emit state transitions and throttled intensity changes, not unbounded high-frequency noise.
-
-### `player_damaged(zone: String, severity: float, impact_direction: Vector3)`
-**Parameters:**
-- `zone` — stable damage-zone identifier, such as `front`, `rear`, `left`, `right`, `wheel` or `engine`.
-- `severity` — normalized or configured impact severity; consumers must use the same scale defined by the damage configuration.
-- `impact_direction` — world-space impact direction vector.
-
-**Emitter/owner:** Player damage component after accepting an impact.  
-**Meaning:** Player vehicle received damage.  
-**Subscribers:** Damage visuals, smoke/impact FX, audio, HUD and score/mission observers.  
-**Rules:** Direction must be in world space. This event is feedback; health remains owned by the damage component.
-
-### `player_destroyed()`
-**Parameters:** none  
-**Emitter/owner:** Player damage component or vehicle lifecycle owner.  
-**Meaning:** Player vehicle reached its destroyed state.  
-**Subscribers:** Game lifecycle, results/mission flow, HUD and audio.  
-**Rules:** Emit once only. Do not use this as a repeated low-health notification.
-
-## 4. Score and economy events
-
-### `score_changed(total: int, delta: int, reason: String)`
-**Parameters:**
-- `total` — authoritative score total after the change.
-- `delta` — signed score change.
-- `reason` — stable reason identifier or short explanation.
-
-**Emitter/owner:** Score system.  
-**Meaning:** Score total changed.  
-**Subscribers:** HUD, mission results and save/progression presentation.  
-**Rules:** `total` is authoritative; consumers must not independently add `delta` to their own authoritative score. A zero delta is normally suppressed by `report_score()`.
-
-### `cash_changed(total: int, delta: int)`
-**Parameters:**
-- `total` — authoritative cash total after the transaction.
-- `delta` — signed cash change.
-
-**Emitter/owner:** Economy/progression owner.  
-**Meaning:** Player currency changed.  
-**Subscribers:** Garage, reward UI and progression presentation.  
-**Rules:** The owner validates purchases/rewards before emitting. Consumers display, never authorize transactions.
-
-### `combo_changed(multiplier: float, remaining_seconds: float)`
-**Parameters:**
-- `multiplier` — current score combo multiplier.
-- `remaining_seconds` — time remaining before combo expires.
-
-**Emitter/owner:** Score/combo system.  
-**Meaning:** Combo multiplier or remaining time changed.  
-**Subscribers:** HUD and score presentation.  
-**Rules:** Remaining time must be non-negative. Avoid emitting every frame unless a UI countdown explicitly requires it; a local timer can animate between authoritative updates.
-
-## 5. Police pursuit events
-
-### `wanted_level_changed(level: int, heat: float)`
-**Parameters:**
-- `level` — current wanted level. Target gameplay levels are 1–5; zero may represent no active pursuit if the implementation uses that convention.
-- `heat` — current pursuit heat value on the wanted system's documented scale.
-
-**Emitter/owner:** Wanted-level system only.  
-**Meaning:** Wanted level or meaningful heat state changed.  
-**Subscribers:** Wanted UI, police spawner, pursuit director, audio and mission logic.  
-**Rules:** This is the authoritative notification of wanted-state changes. Do not let UI or spawner calculate wanted level independently.
-
-### `police_spawn_requested(unit_type: String, world_position: Vector3)`
-**Parameters:**
-- `unit_type` — stable police unit type identifier (for example patrol, interceptor or heavy).
-- `world_position` — requested world-space spawn position.
-
-**Emitter/owner:** Pursuit director / wanted escalation owner.  
-**Meaning:** A police unit spawn is requested.  
-**Subscribers:** Police spawner.  
-**Rules:** A request is not proof that a unit spawned. The spawner must validate geometry, player clearance, chunk availability and unit caps. Use `police_unit_removed` only for removal notification; this contract currently has no dedicated spawn-confirmed signal.
-
-### `police_unit_removed(unit_id: int)`
-**Parameters:**
-- `unit_id` — runtime identifier of the police unit being removed.
-
-**Emitter/owner:** Police spawner or police unit lifecycle owner.  
-**Meaning:** A police unit was removed/despawned and its active slot can be released.  
-**Subscribers:** Pursuit director, police counters and performance monitor.  
-**Rules:** Emit once per unit removal. Do not reuse a runtime ID while an old removal event could still be processed.
-
-### `pursuit_mode_changed(mode: String)`
-**Parameters:**
-- `mode` — stable pursuit mode identifier, such as `search`, `pursue`, `flank`, `intercept`, `roadblock` or `disengage`.
-
-**Emitter/owner:** Pursuit director / police brain.  
-**Meaning:** High-level pursuit behavior changed.  
-**Subscribers:** HUD messaging, audio and police coordination.  
-**Rules:** Use stable identifiers, not localized display strings. This event does not replace per-unit internal state.
-
-### `roadblock_requested(world_position: Vector3, direction: Vector3)`
-**Parameters:**
-- `world_position` — desired roadblock center in world space.
-- `direction` — desired road-aligned direction vector in world space.
-
-**Emitter/owner:** Pursuit director / police brain.  
-**Meaning:** A roadblock placement is requested.  
-**Subscribers:** Roadblock builder.  
-**Rules:** Builder validates road alignment, collision clearance, player distance, chunk ownership and pool availability. A request does not guarantee placement.
-
-### `spike_strip_triggered(world_position: Vector3)`
-**Parameters:**
-- `world_position` — world-space position where a spike-strip trigger event occurred.
-
-**Emitter/owner:** Spike-strip gameplay component.  
-**Meaning:** A vehicle triggered a spike strip.  
-**Subscribers:** Vehicle impact/damage response, FX/audio and HUD feedback.  
-**Rules:** Emit only on a valid trigger, with per-vehicle re-trigger protection. This event does not itself specify which tires were affected; detailed tire effects remain owned by the vehicle damage/handling interface.
-
-## 6. Mission and objective events
-
-### `mission_started(mission_id: String)`
-**Parameters:**
-- `mission_id` — stable mission Resource identifier.
-
-**Emitter/owner:** Mission manager.  
-**Meaning:** A mission became active.  
-**Subscribers:** HUD, mission audio and save/progression observers.  
-**Rules:** Emit after mission data and initial objective state are loaded.
-
-### `mission_objective_updated(objective_id: String, progress: float, target: float)`
-**Parameters:**
-- `objective_id` — stable objective identifier within the active mission.
-- `progress` — current objective progress.
-- `target` — completion target.
-
-**Emitter/owner:** Mission manager/objective runtime.  
-**Meaning:** Objective progress changed.  
-**Subscribers:** Mission HUD and mission analytics/progression observers.  
-**Rules:** Keep progress and target on the same unit/scale for a given objective. Clamp or validate according to objective type.
-
-### `mission_completed(mission_id: String, reward: int)`
-**Parameters:**
-- `mission_id` — completed mission identifier.
-- `reward` — reward amount granted or approved by the mission owner.
-
-**Emitter/owner:** Mission manager.  
-**Meaning:** Mission completion was validated.  
-**Subscribers:** Results UI, economy/progression and audio.  
-**Rules:** Emit once. Reward granting must be idempotent and owned by progression/economy logic.
-
-### `mission_failed(mission_id: String, reason: String)`
-**Parameters:**
-- `mission_id` — failed mission identifier.
-- `reason` — stable failure reason identifier or short explanation.
-
-**Emitter/owner:** Mission manager.  
-**Meaning:** Mission failure condition was validated.  
-**Subscribers:** Mission UI, results flow and audio.  
-**Rules:** Emit once. Presentation localizes the reason.
-
-### `checkpoint_reached(checkpoint_id: String)`
-**Parameters:**
-- `checkpoint_id` — stable checkpoint identifier.
-
-**Emitter/owner:** Checkpoint/mission gameplay owner.  
-**Meaning:** Player reached a valid checkpoint.  
-**Subscribers:** Mission manager, HUD, score and audio.  
-**Rules:** Validate checkpoint order and duplicate activation before emitting.
-
-### `pickup_collected(pickup_id: String, reward: int)`
-**Parameters:**
-- `pickup_id` — stable pickup identifier/type.
-- `reward` — reward value granted or approved.
-
-**Emitter/owner:** Pickup/coin gameplay owner.  
-**Meaning:** A pickup was collected.  
-**Subscribers:** Coin/economy manager, score, HUD and audio/FX.  
-**Rules:** Collection must be atomic; the same pickup cannot grant rewards twice.
-
-## 7. City chunk streaming events
-
-### `city_chunk_requested(chunk_coord: Vector2i)`
-**Parameters:**
-- `chunk_coord` — integer grid coordinate of a 50m × 50m chunk.
-
-**Emitter/owner:** Chunk manager.  
-**Meaning:** The chunk manager requests that a chunk be made available/loaded.  
-**Subscribers:** Chunk loading/creation service.  
-**Rules:** Coordinates use the same world-to-chunk mapping everywhere. A request may be deduplicated if already loading or active.
-
-### `city_chunk_activated(chunk_coord: Vector2i)`
-**Parameters:**
-- `chunk_coord` — activated chunk coordinate.
-
-**Emitter/owner:** Chunk manager after successful setup.  
-**Meaning:** Chunk content is ready and active.  
-**Subscribers:** Traffic/prop systems, minimap presentation and world observers.  
-**Rules:** Emit only after the chunk is initialized and safe for consumers.
-
-### `city_chunk_deactivated(chunk_coord: Vector2i)`
-**Parameters:**
-- `chunk_coord` — chunk coordinate being deactivated.
-
-**Emitter/owner:** Chunk manager.  
-**Meaning:** Chunk is leaving the active world window.  
-**Subscribers:** Traffic/prop systems, pooled-object owners and world observers.  
-**Rules:** Subscribers must stop chunk-owned work and return owned pooled instances before the chunk is freed. The chunk manager remains authoritative for activation state.
-
-## 8. Destruction, pooling, audio and presentation events
-
-### `prop_destroyed(prop_type: String, world_position: Vector3, impulse: Vector3)`
-**Parameters:**
-- `prop_type` — stable destructible prop type identifier.
-- `world_position` — world-space destruction position.
-- `impulse` — world-space impulse direction/magnitude supplied to the destruction response.
-
-**Emitter/owner:** Destructible prop after destruction is accepted.  
-**Meaning:** A destructible world prop was destroyed.  
-**Subscribers:** Destructible manager, object pool, FX, audio, score and mission observers.  
-**Rules:** Emit once per destruction. Consumers must not spawn unlimited fragments; use capped pools and short lifetimes.
-
-### `pooled_effect_requested(effect_id: StringName, world_position: Vector3, intensity: float)`
-**Parameters:**
-- `effect_id` — registered effect key/identifier; not an arbitrary scene path.
-- `world_position` — world-space effect position.
-- `intensity` — normalized/configured effect intensity.
-
-**Emitter/owner:** Gameplay system requesting visual feedback.  
-**Meaning:** A pooled visual effect should be acquired and played.  
-**Subscribers:** FX/object-pool service.  
-**Rules:** Unknown IDs are ignored or logged safely. The pool enforces capacity; cosmetic requests may be dropped when full.
-
-### `audio_event_requested(event_id: StringName, world_position: Vector3, intensity: float)`
-**Parameters:**
-- `event_id` — registered audio event key; not an arbitrary audio file path.
-- `world_position` — world-space sound position.
-- `intensity` — normalized/configured event intensity.
-
-**Emitter/owner:** Gameplay system requesting sound feedback.  
-**Meaning:** Audio manager should play the registered event if voice and priority budgets permit.  
-**Subscribers:** Audio manager/world audio.  
-**Rules:** Audio manager owns stream selection, attenuation, concurrency and voice limits. Unknown IDs must fail safely.
-
-### `ui_notification_requested(message: String, duration: float)`
-**Parameters:**
-- `message` — short notification text or stable localization key, according to the agreed localization strategy.
-- `duration` — requested display duration in seconds.
-
-**Emitter/owner:** Gameplay/application system.  
-**Meaning:** Presentation may display a transient notification.  
-**Subscribers:** HUD notification presenter.  
-**Rules:** UI may ignore the event when no HUD is active. Clamp duration to a safe positive range. Gameplay must not depend on the notification being displayed.
-
-## 9. Helper methods currently present in EventBus
-
-These are methods, not signals.
-
-### `report_score(total: int, delta: int, reason: String = "") -> void`
-Convenience method that emits `score_changed(total, delta, reason)` only when `delta != 0`. The score owner must pass the authoritative post-change total.
-
-### `notify(message: String, duration: float = 2.0) -> void`
-Trims leading/trailing whitespace and emits `ui_notification_requested(clean_message, max(duration, 0.1))` only when the cleaned message is not empty.
-
-## 10. Current signal inventory
-
-The current EventBus declares **27 signals**:
-
-| Group | Signal names |
-|---|---|
-| Lifecycle (4) | `game_started`, `game_paused`, `game_resumed`, `game_over` |
-| Player/vehicle (4) | `player_speed_changed`, `player_drift_changed`, `player_damaged`, `player_destroyed` |
-| Score/economy (3) | `score_changed`, `cash_changed`, `combo_changed` |
-| Police (6) | `wanted_level_changed`, `police_spawn_requested`, `police_unit_removed`, `pursuit_mode_changed`, `roadblock_requested`, `spike_strip_triggered` |
-| Missions (6) | `mission_started`, `mission_objective_updated`, `mission_completed`, `mission_failed`, `checkpoint_reached`, `pickup_collected` |
-| City chunks (3) | `city_chunk_requested`, `city_chunk_activated`, `city_chunk_deactivated` |
-| Destruction/presentation (4) | `prop_destroyed`, `pooled_effect_requested`, `audio_event_requested`, `ui_notification_requested` |
-
-**Inventory rule:** When a signal is added, removed or changed in `scripts/core/event_bus.gd`, update this document in the same commit. Proposed future events must be labeled as proposals and must not be counted as current signals.
-
-## 11. Known contract gaps (not silently changed in this documentation phase)
-
-The following useful events are not currently declared in EventBus. They may be proposed during a later implementation phase, but must not be assumed to exist:
-- Player health changed / vehicle repaired.
-- Traffic vehicle spawned/despawned.
-- Coin spawned / coin pool exhausted.
-- Roadblock placed/removed confirmation.
-- Spike strip deployed/expired confirmation.
-- City chunk load failed.
-- Camera/quality preset changed.
-- Save completed/failed.
-
-If a future system requires one of these events, first define ownership, exact payload, ordering and subscriber behavior, then update the EventBus script and this contract together in an approved implementation phase.
-
-## 12. Change-control checklist
-
-Before merging any EventBus change:
-1. Confirm the owning system and why the event must be global.
-2. Define stable name, typed parameters, units, coordinate space and valid ranges.
-3. Define who emits and who subscribes.
-4. Define duplicate/re-entrancy behavior and lifecycle timing.
-5. Update `scripts/core/event_bus.gd`, this contract and affected tests in one coherent change.
-6. Search all emit/connect references and verify no stale subscribers remain.
-7. Run Godot 4.3 parse/import and headless smoke checks.
+1. EventBus transports notifications and requests; it is not the authoritative store for game state.
+2. The system that owns a state value validates and commits it before emitting the corresponding event.
+3. Names, parameter order, types, units and coordinate spaces are API. Keep them synchronized with the script.
+4. Global events carry lightweight values only. Do not pass Nodes, scene trees, UI references or mutable runtime Resources.
+5. Connect once and disconnect when the subscriber leaves its lifecycle. Subscribers must tolerate inactive UI scenes.
+6. Godot signals are synchronous. Handlers should be short; expensive work must be deferred or budgeted.
+7. Avoid circular event chains and duplicate emissions. Requests are not confirmations unless the signal explicitly says so.
+8. Register the script as an Autoload named `EventBus` when wiring is approved. The existence of the script alone does not mean it is registered or connected.
+9. Use local Node signals for private parent/child details; use EventBus for cross-system contracts.
+
+## 2. Existing signals — current script
+
+### 2.1 Lifecycle
+
+- **[EXISTS] `game_started()`**  
+  Parameters: none.  
+  Owner: game/session lifecycle.  
+  Meaning: a gameplay session has entered the active state. Emit once per session start.
+
+- **[EXISTS] `game_paused()`**  
+  Parameters: none.  
+  Owner: game lifecycle.  
+  Meaning: gameplay has transitioned to paused. Emit after pause state is committed.
+
+- **[EXISTS] `game_resumed()`**  
+  Parameters: none.  
+  Owner: game lifecycle.  
+  Meaning: gameplay has resumed. Emit after the active state is restored.
+
+- **[EXISTS] `game_over(reason: String)`**  
+  Parameter: `reason` — stable reason identifier or short reason text.  
+  Owner: game/session lifecycle.  
+  Meaning: the current session has ended. Emit once.
+
+### 2.2 Player vehicle
+
+- **[EXISTS] `player_speed_changed(speed_kmh: float)`**  
+  Parameter: `speed_kmh` — speed in km/h.  
+  Owner: player vehicle/controller.  
+  Meaning: meaningful player speed change for HUD/audio/gameplay observers. Avoid redundant per-physics-frame emissions.
+
+- **[EXISTS] `player_drift_changed(is_drifting: bool, intensity: float)`**  
+  Parameters: `is_drifting` — current drift state; `intensity` — drift strength on the implementation's agreed normalized scale (recommended 0–1).  
+  Owner: drift/vehicle controller.  
+  Meaning: drift state or meaningful intensity changed. FX/audio/UI observe; they do not calculate authoritative handling.
+
+- **[EXISTS] `player_damaged(zone: String, severity: float, impact_direction: Vector3)`**  
+  Parameters: `zone` — damage zone identifier; `severity` — impact severity on the damage system's configured scale; `impact_direction` — world-space impact direction.  
+  Owner: player damage component.  
+  Meaning: accepted damage event. Health remains owned by the damage component.
+
+- **[EXISTS] `player_destroyed()`**  
+  Parameters: none.  
+  Owner: player damage/vehicle lifecycle.  
+  Meaning: player vehicle reached its destroyed state. Emit once only.
+
+### 2.3 Score and economy
+
+- **[EXISTS] `score_changed(total: int, delta: int, reason: String)`**  
+  Parameters: `total` — authoritative total after change; `delta` — signed change; `reason` — reason identifier/text.  
+  Owner: score system.  
+  Meaning: score changed. Consumers display the total; they must not independently maintain an authoritative score.
+
+- **[EXISTS] `cash_changed(total: int, delta: int)`**  
+  Parameters: `total` — authoritative cash total after transaction; `delta` — signed change.  
+  Owner: economy/progression system.  
+  Meaning: currency changed. UI cannot authorize purchases based on this event.
+
+- **[EXISTS] `combo_changed(multiplier: float, remaining_seconds: float)`**  
+  Parameters: `multiplier` — current combo multiplier; `remaining_seconds` — time remaining.  
+  Owner: score/combo system.  
+  Meaning: combo state changed. Remaining time must be non-negative.
+
+### 2.4 Police and pursuit
+
+- **[EXISTS] `wanted_level_changed(level: int, heat: float)`**  
+  Parameters: `level` — wanted level; `heat` — heat value on the wanted system's scale.  
+  Owner: wanted-level system.  
+  Meaning: authoritative wanted/heat update. Target active levels are 1–5; define explicitly whether 0 means no pursuit.
+
+- **[EXISTS] `police_spawn_requested(unit_type: String, world_position: Vector3)`**  
+  Parameters: `unit_type` — stable police type ID; `world_position` — requested world-space spawn position.  
+  Owner: pursuit director/wanted system. Consumer: police spawner.  
+  Meaning: request to spawn, not confirmation of successful spawn. Spawner validates caps, clearance and chunk availability.
+
+- **[EXISTS] `police_unit_removed(unit_id: int)`**  
+  Parameter: `unit_id` — runtime police unit ID.  
+  Owner: police unit/spawner lifecycle.  
+  Meaning: unit removed; emit once per removal.
+
+- **[EXISTS] `pursuit_mode_changed(mode: String)`**  
+  Parameter: `mode` — stable mode ID (for example pursue, flank, intercept, roadblock, disengage).  
+  Owner: pursuit director/police brain.  
+  Meaning: high-level pursuit mode changed. Do not use localized display text as the ID.
+
+- **[EXISTS] `roadblock_requested(world_position: Vector3, direction: Vector3)`**  
+  Parameters: `world_position` — requested roadblock center; `direction` — desired world-space road alignment.  
+  Owner: pursuit director/police brain. Consumer: roadblock builder.  
+  Meaning: placement request only. Builder validates safe placement and pool capacity.
+
+- **[EXISTS] `spike_strip_triggered(world_position: Vector3)`**  
+  Parameter: `world_position` — world-space trigger position.  
+  Owner: spike-strip gameplay component.  
+  Meaning: a vehicle triggered a strip. Apply per-vehicle re-trigger protection; detailed tire effects belong to vehicle handling/damage.
+
+### 2.5 Missions and pickups
+
+- **[EXISTS] `mission_started(mission_id: String)`**  
+  Parameter: `mission_id` — stable mission Resource ID.  
+  Owner: mission manager.  
+  Meaning: mission entered active state.
+
+- **[EXISTS] `mission_objective_updated(objective_id: String, progress: float, target: float)`**  
+  Parameters: `objective_id` — stable objective ID; `progress` — current progress; `target` — completion target.  
+  Owner: mission manager/objective runtime.  
+  Meaning: objective progress changed. Progress and target must use the same unit/scale.
+
+- **[EXISTS] `mission_completed(mission_id: String, reward: int)`**  
+  Parameters: `mission_id` — completed mission ID; `reward` — approved reward amount.  
+  Owner: mission manager.  
+  Meaning: mission completed. Emit once; reward granting must be idempotent.
+
+- **[EXISTS] `mission_failed(mission_id: String, reason: String)`**  
+  Parameters: `mission_id` — failed mission ID; `reason` — stable failure reason or short text.  
+  Owner: mission manager.  
+  Meaning: mission failure validated. Emit once.
+
+- **[EXISTS] `checkpoint_reached(checkpoint_id: String)`**  
+  Parameter: `checkpoint_id` — stable checkpoint ID.  
+  Owner: checkpoint/mission gameplay.  
+  Meaning: valid checkpoint reached. Validate ordering and duplicates before emission.
+
+- **[EXISTS] `pickup_collected(pickup_id: String, reward: int)`**  
+  Parameters: `pickup_id` — stable pickup ID/type; `reward` — approved reward amount.  
+  Owner: pickup/coin gameplay.  
+  Meaning: pickup collected. Collection must be atomic so it cannot pay twice.
+
+### 2.6 Streamed city chunks
+
+- **[EXISTS] `city_chunk_requested(chunk_coord: Vector2i)`**  
+  Parameter: `chunk_coord` — integer chunk-grid coordinate. Under the locked world spec, each coordinate represents a 50m × 50m chunk.  
+  Owner: chunk manager.  
+  Meaning: request chunk creation/loading. Deduplicate already-loading/active coordinates.
+
+- **[EXISTS] `city_chunk_activated(chunk_coord: Vector2i)`**  
+  Parameter: `chunk_coord` — coordinate of the activated chunk.  
+  Owner: chunk manager after successful setup.  
+  Meaning: chunk is initialized and ready for consumers.
+
+- **[EXISTS] `city_chunk_deactivated(chunk_coord: Vector2i)`**  
+  Parameter: `chunk_coord` — coordinate being deactivated.  
+  Owner: chunk manager.  
+  Meaning: chunk leaves active window. Chunk-owned objects must be returned/cleaned before freeing.
+
+### 2.7 Destruction, FX, audio and UI notification
+
+- **[EXISTS] `prop_destroyed(prop_type: String, world_position: Vector3, impulse: Vector3)`**  
+  Parameters: `prop_type` — stable prop type ID; `world_position` — world-space destruction position; `impulse` — world-space impulse vector.  
+  Owner: destructible prop.  
+  Meaning: prop destruction accepted. Emit once; fragments/effects must be pooled and capped.
+
+- **[EXISTS] `pooled_effect_requested(effect_id: StringName, world_position: Vector3, intensity: float)`**  
+  Parameters: `effect_id` — registered effect key, not arbitrary scene path; `world_position` — world-space position; `intensity` — configured effect intensity.  
+  Owner: gameplay system requesting feedback. Consumer: FX/pool service.  
+  Meaning: request a pooled visual effect. Cosmetic requests may be dropped when pool is full.
+
+- **[EXISTS] `audio_event_requested(event_id: StringName, world_position: Vector3, intensity: float)`**  
+  Parameters: `event_id` — registered audio event key; `world_position` — world-space position; `intensity` — configured audio intensity.  
+  Owner: gameplay system requesting sound. Consumer: audio manager.  
+  Meaning: request registered audio playback subject to priority and voice limits.
+
+- **[EXISTS] `ui_notification_requested(message: String, duration: float)`**  
+  Parameters: `message` — short message or localization key; `duration` — display duration in seconds.  
+  Owner: application/gameplay system. Consumer: HUD notification presenter.  
+  Meaning: request transient presentation. Gameplay must not depend on UI being present.
+
+## 3. Existing helper methods (not signals)
+
+- **[EXISTS] `report_score(total: int, delta: int, reason: String = "") -> void`**  
+  Calls `score_changed.emit(total, delta, reason)` only when `delta != 0`. The caller must provide the authoritative post-change total.
+
+- **[EXISTS] `notify(message: String, duration: float = 2.0) -> void`**  
+  Trims whitespace; if the message is non-empty, emits `ui_notification_requested(clean_message, maxf(duration, 0.1))`.
+
+## 4. Proposed extensions — not implemented
+
+The items below are design proposals only. They are **not** in the current `event_bus.gd`. Do not connect to or emit them until their phase is approved and the script is deliberately extended. Existing signals remain unchanged.
+
+### Phase 0 — Contract and integration readiness
+
+- **[TODO - Phase 0] `player_health_changed(current: float, maximum: float)`** — publish authoritative health for damage HUD/repair feedback.
+- **[TODO - Phase 0] `vehicle_repaired(vehicle_id: int)`** — notify presentation/gameplay observers that repair completed.
+- **[TODO - Phase 0] `city_chunk_load_failed(chunk_coord: Vector2i, reason: String)`** — report failed chunk setup so the streamer can retry or show fallback behavior.
+- **[TODO - Phase 0] `city_chunk_load_progress(chunk_coord: Vector2i, progress: float)`** — optional loading progress for streaming diagnostics; omit if no consumer needs it.
+
+### Phase 1 — World streaming, traffic and pooling
+
+- **[TODO - Phase 1] `traffic_unit_spawned(unit_id: int, chunk_coord: Vector2i)`** — confirm a pooled traffic vehicle became active.
+- **[TODO - Phase 1] `traffic_unit_removed(unit_id: int, chunk_coord: Vector2i)`** — confirm traffic unit returned to pool or was removed.
+- **[TODO - Phase 1] `pool_capacity_reached(pool_id: StringName)`** — diagnostic notification when a pool cannot satisfy an acquire request; should not be emitted per frame.
+- **[TODO - Phase 1] `pool_metrics_changed(pool_id: StringName, active_count: int, available_count: int)`** — optional diagnostics for performance monitor; throttle updates.
+
+### Phase 2 — Police deployment and road hazards
+
+- **[TODO - Phase 2] `police_unit_spawned(unit_id: int, unit_type: String, world_position: Vector3)`** — successful spawn confirmation, distinct from existing `police_spawn_requested`.
+- **[TODO - Phase 2] `roadblock_placed(roadblock_id: int, world_position: Vector3)`** — confirmation that a requested roadblock was safely placed.
+- **[TODO - Phase 2] `roadblock_removed(roadblock_id: int)`** — roadblock cleanup confirmation.
+- **[TODO - Phase 2] `spike_strip_deployed(spike_id: int, world_position: Vector3)`** — deployment confirmation.
+- **[TODO - Phase 2] `spike_strip_expired(spike_id: int)`** — spike strip lifetime ended/returned to pool.
+
+### Phase 3 — Destruction, progression and settings
+
+- **[TODO - Phase 3] `vehicle_damage_state_changed(vehicle_id: int, damage_ratio: float)`** — generalized damage presentation for player and AI vehicles; retain existing player-specific damage signal.
+- **[TODO - Phase 3] `coin_spawned(coin_id: int, world_position: Vector3)`** — optional coin spawn observer for diagnostics/minimap.
+- **[TODO - Phase 3] `quality_preset_changed(preset: StringName)`** — notify presentation/quality consumers after settings change.
+- **[TODO - Phase 3] `save_completed(success: bool, slot_id: StringName)`** — report persistence completion to menus/diagnostics.
+
+Only add a proposed event if at least one real consumer requires it. Prefer reusing an existing event or a local signal when a global event is unnecessary. Finalize exact parameter units and ownership before implementing any TODO.
+
+## 5. Inventory and preservation checklist
+
+Current script inventory: **30 signals**.
+
+| Category | Existing count |
+|---|---:|
+| Lifecycle | 4 |
+| Player vehicle | 4 |
+| Score/economy | 3 |
+| Police/pursuit | 6 |
+| Missions/pickups | 6 |
+| City chunks | 3 |
+| Destruction/FX/audio/UI | 4 |
+| **Total** | **30** |
+
+Before any future EventBus change:
+1. Compare the script's declarations with the [EXISTS] inventory.
+2. Preserve all 30 existing signal names and signatures unless the user explicitly approves a migration.
+3. Mark additions as TODO in documentation until actually implemented.
+4. Update this document and script in the same implementation commit.
+5. Search all emit/connect references; run Godot 4.3 parse/import and headless smoke checks.
+6. Verify no duplicate signal emissions or circular event loops.
