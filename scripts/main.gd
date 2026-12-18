@@ -139,7 +139,7 @@ func _update_backup_police(stars: int) -> void:
         backup_police.set("pursuit_mode", "flanker")
     if stars >= 3 and not is_instance_valid(special_police):
         var forward: Vector3 = -player.global_transform.basis.z
-        var spawn := player.global_position - forward * 42.0
+        var spawn: Vector3 = player.global_position - forward * 42.0
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
@@ -171,7 +171,7 @@ func _update_roadblock(stars: int, delta: float) -> void:
     roadblock_cooldown = 28.0
     var forward: Vector3 = -player.global_transform.basis.z
     var side: Vector3 = player.global_transform.basis.x
-    var center := player.global_position + forward * 48.0
+    var center: Vector3 = player.global_position + forward * 48.0
     center.y = 0.0
     var root := Node3D.new()
     root.name = "TemporaryPoliceRoadblock"
