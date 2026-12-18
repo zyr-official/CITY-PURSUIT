@@ -184,7 +184,7 @@ func _city() -> void:
                     var h := rng.randf_range(14,39)
                     var pos := Vector3(cx+sx*rng.randf_range(12,15),h/2,cz+sz*rng.randf_range(12,15))
                     var col: Color = palette[rng.randi_range(0,palette.size()-1)]
-                    _box(self,pos,Vector3(w,h,dep),col,true)
+                    _building_box(pos,Vector3(w,h,dep),col)
                     _box(self,pos+Vector3(0,h/2+0.2,0),Vector3(w+0.4,0.4,dep+0.4),Color(0.12,0.15,0.19),false)
                     for floor_i in range(1,int(h/4.5)):
                         for side in [-1.0,1.0]:
@@ -212,6 +212,19 @@ func _city() -> void:
             _lamp(Vector3(x-11.5,0,z-17))
             _tree(Vector3(x+12,0,z+30))
 
+
+
+func _building_box(p: Vector3, s: Vector3, tint: Color) -> void:
+    var building := _box(self,p,s,tint,true)
+    var mesh_instance := building.find_child("MeshInstance3D",true,false) as MeshInstance3D
+    var shader := load("res://shaders/building_facade.gdshader") as Shader
+    if mesh_instance == null or shader == null:
+        return
+    var material := ShaderMaterial.new()
+    material.shader = shader
+    material.set_shader_parameter("base_tint",tint)
+    material.set_shader_parameter("window_seed",rng.randf_range(0.0,100.0))
+    mesh_instance.material_override = material
 
 func _street_details() -> void:
     var sidewalk_mat := Color(0.25,0.28,0.3)
