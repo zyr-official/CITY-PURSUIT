@@ -112,9 +112,9 @@ func _update_backup_police(stars: int) -> void:
             backup_police = null
         return
     if not is_instance_valid(backup_police) and is_instance_valid(player):
-        var forward := -player.global_transform.basis.z
-        var side := player.global_transform.basis.x
-        var spawn := player.global_position + forward * 52.0 + side * 9.0
+        var forward: Vector3 = -player.global_transform.basis.z
+        var side: Vector3 = player.global_transform.basis.x
+        var spawn: Vector3 = player.global_position + forward * 52.0 + side * 9.0
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
