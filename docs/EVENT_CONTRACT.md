@@ -1,7 +1,7 @@
 # CITY-PURSUIT — Event Bus Contract
 
 **Engine target:** Godot 4.3 / GDScript 2.0  
-**Source of truth:** `scripts/core/event_bus.gd` on the documentation commit  
+**Source of truth:** `scripts/core/event_bus.gd` (blob SHA verified for this documentation pass: `8a24c4ebc4ad831eaff858b525e194f7d57d21b0`)  
 **Intended Autoload name:** `EventBus`  
 **Current inventory:** 30 existing signals, 2 helper methods  
 **Status labels:** `[EXISTS]` means declared in the current script. `[TODO - Phase X]` means a proposal only; it is not implemented and must not be emitted or connected until approved and added to the script.
@@ -231,7 +231,7 @@ Only add a proposed event if at least one real consumer requires it. Prefer reus
 
 ## 5. Inventory and preservation checklist
 
-Current script inventory: **30 signals**.
+Current script inventory: **30 signals**, verified directly against `scripts/core/event_bus.gd` (4 lifecycle + 4 player + 3 score/economy + 6 police + 6 mission/pickup + 3 city chunk + 4 destruction/presentation = 30).
 
 | Category | Existing count |
 |---|---:|
