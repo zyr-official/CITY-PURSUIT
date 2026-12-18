@@ -1,117 +1,114 @@
 # CITY-PURSUIT — Architecture Specification
 
-**Status:** Approved target architecture specification; implementation is not implied.  
+**Status:** Locked target architecture  
 **Engine:** Godot 4.3  
 **Language:** GDScript 2.0  
 **Platform:** Android  
-**Renderer target:** Godot Mobile renderer  
-**Texture compression target:** ASTC  
-**Frame-rate targets:** 60 FPS on capable devices; stable 30 FPS fallback on low-/mid-range devices  
-**Vehicle controller:** `CharacterBody3D` with a custom arcade driver; do not use `VehicleBody3D`  
-**World streaming:** 50 m × 50 m chunks; 3 × 3 active chunk window
+**Renderer:** Godot Mobile renderer  
+**Texture compression:** ASTC import target, with device compatibility validation  
+**Frame-rate target:** stable 60 FPS on capable devices; stable 30 FPS fallback on low-/mid-range devices  
+**Vehicle controller:** `CharacterBody3D` with custom Arcade Driver; never use `VehicleBody3D`  
+**Chunk dimensions:** 50m × 50m  
+**Streaming window:** 3 × 3 chunks centered on the player (nine active chunks)
 
-This document is the binding architecture contract for CITY-PURSUIT. Any implementation that conflicts with the locked settings or rules below must be treated as a deliberate architecture change and approved before coding.
+This document is the binding design contract. It describes the intended architecture, not a claim that every listed system is already implemented. This documentation-only change does not modify GDScript, scenes or project settings.
 
----
+## 1. Game direction
 
-## 1. Product and gameplay direction
+CITY-PURSUIT is a colorful, readable low-poly arcade driving and police-chase game inspired by the pace and presentation of *Reckless Getaway 2*. It prioritizes responsive controls, readable roads, dramatic pursuit escalation and short destruction feedback over simulation realism.
 
-CITY-PURSUIT is a colorful, readable, low-poly arcade driving and police-chase game inspired by the pacing and presentation of *Reckless Getaway 2*. It is not a realistic driving simulator.
-
-The game must prioritize:
-- Immediate, responsive arcade handling and forgiving collisions.
-- An elevated/isometric follow camera with smooth motion and clear visibility ahead.
-- Distinct handcrafted districts supported by procedural street-level detail.
-- Short, legible police escalation loops driven by Wanted Level 1–5.
-- Fast destruction feedback for selected props and simple, readable vehicle damage.
-- Consistent performance and touch controls on Android devices.
-
-Visual complexity must never compromise driving readability, stable frame pacing, or input response.
+Core experience:
+- Elevated/isometric chase camera with smooth follow and road look-ahead.
+- Responsive arcade driving and forgiving collision response.
+- Handcrafted city districts, supported by deterministic procedural details.
+- Simple police pursuit with Wanted Level 1–5.
+- Fast destructible props and simple vehicle health/visual damage/smoke.
+- Touch-first Android controls and bounded CPU/GPU/memory use.
 
 ## 2. Locked technical decisions
 
-| Area | Locked decision |
+| System | Required decision |
 |---|---|
-| Engine and language | Godot 4.3, GDScript 2.0 |
-| Target platform | Android |
-| Renderer | Mobile renderer (not Compatibility as the target renderer) |
-| Texture compression | ASTC for supported Android devices; provide a safe import/fallback strategy where ASTC is unavailable |
-| Frame rate | 60 FPS target; stable 30 FPS fallback |
-| Player vehicle | `CharacterBody3D` + custom arcade movement |
-| Vehicle physics | Scripted acceleration, braking, steering, grip, drift and collision response; no `VehicleBody3D` |
-| World streaming | 50 m × 50 m chunks |
-| Active world window | 3 × 3 chunks centered on the player's current chunk |
-| District content | Hand-authored district layout and landmarks, with bounded procedural decoration |
-| Police | Simple arcade pursuit logic, Wanted Level 1–5, spawner, roadblock builder and spike strips |
-| Destruction | Pooled prop break/throw effects; simple vehicle health, visual damage and smoke |
-| Communication | Signals through the central EventBus contract |
-| Game data | Godot `Resource` assets, saved as `.tres` where appropriate |
-| Reuse | Object pooling is mandatory for traffic, road obstacles, effects and coins |
+| Engine | Godot 4.3 |
+| Scripting | GDScript 2.0, typed public APIs |
+| Renderer | Mobile renderer |
+| Texture pipeline | ASTC target; validate GPU support and fallback import variants |
+| Android frame pacing | 60 FPS target; stable 30 FPS fallback |
+| Player/police/traffic driving | CharacterBody3D with custom arcade movement |
+| Vehicle physics | Scripted acceleration, braking, steering, grip, drift and collision response |
+| City | 50m × 50m chunk-based world from the beginning |
+| Active chunks | 3 × 3 around the player |
+| District design | Hand-authored districts/landmarks + bounded procedural decoration |
+| Police | Arcade pursuit, Wanted 1–5, spawner, roadblock builder and spike strips |
+| Destruction | Pooled prop break/throw effects; vehicle Health + Visual Damage + Smoke |
+| Data | Resources, authored as .tres where appropriate |
+| Cross-system communication | Signals and EventBus contract |
+| Reuse | Object pooling mandatory for traffic, road obstacles, effects and coins |
 
-**Baseline configuration note:** the current repository's `project.godot` uses `gl_compatibility` for rendering. That does not match the locked Mobile-renderer target. The renderer migration and Android export/import validation must be handled in an implementation phase; this documentation-only phase does not edit project settings.
+### Renderer baseline discrepancy
 
-ASTC is a texture import/compression target, not a guarantee that every Android GPU supports every ASTC format. Import presets and runtime/device compatibility must be validated on the target device matrix.
+The current repository baseline was previously observed with `gl_compatibility` in `project.godot`. The locked target is the **Mobile renderer**, so the project setting must be migrated and validated in a separate approved implementation phase. This documentation commit does not alter it. ASTC is not guaranteed on every Android GPU; build/import fallback policy must be validated against the supported device matrix.
 
 ## 3. Architectural principles
 
 ### 3.1 Component-based composition
 
-Prefer small Nodes and Resources with one responsibility over deep inheritance trees. A vehicle is composed from driving, input, drift, impact, damage, stats and audio responsibilities. Police decision-making is separate from vehicle movement. UI is a presentation layer, not a gameplay authority.
+Use focused Nodes and Resources instead of large monolithic scripts or deep inheritance. A vehicle is composed from movement, input, drift, impact, damage, stats and audio components. Police decision-making is separate from movement execution. UI is presentation only.
 
-Components expose a narrow public API and communicate through documented signals. Avoid global mutable state and hidden dependencies.
+Every component must define:
+- One responsibility and owner.
+- A small public API.
+- Inputs, outputs and emitted signals.
+- Lifecycle and cleanup behavior.
+- Testable acceptance criteria.
 
-### 3.2 Strict separation of gameplay and presentation
+### 3.2 Separation of gameplay and UI
 
-Gameplay systems own authoritative state:
-- Vehicle controller owns speed, steering, grip and vehicle movement.
-- Damage component owns health and damage state.
-- Wanted system owns wanted level and escalation.
-- Mission manager owns mission state and objective progress.
-- Score system owns score totals and combo state.
-- Chunk manager owns chunk activation and deactivation.
+Gameplay owns authoritative state:
+- Vehicle controller owns movement and speed.
+- Damage component owns health/damage.
+- Wanted system owns wanted level and heat.
+- Chunk manager owns chunk lifecycle.
+- Mission manager owns mission/objective lifecycle.
+- Score system owns score/combo totals.
+- Economy/progression owner owns cash and unlocks.
 
-UI reads state through explicit presentation models or subscribes to EventBus signals. Gameplay code must not find UI nodes by path, call HUD methods, or depend on menu scene structure.
+UI subscribes to events and displays state. Gameplay must not call HUD methods, search for UI nodes, or depend on menu scene paths. UI actions request changes through an application/gameplay owner; UI does not directly mutate private gameplay state.
 
 ### 3.3 Event-driven communication
 
-Cross-system communication uses signals, with EventBus as the shared event contract for global gameplay events.
+Cross-system communication uses EventBus for global contracts and local signals for private component relationships.
 
 Rules:
-1. A system emits an event when its owned state changes or an action is requested.
-2. The system that owns the requested responsibility handles the event.
-3. Subscribers connect and disconnect at well-defined lifecycle points.
-4. Do not use EventBus as a replacement for every local signal. Node-to-child implementation details may use local signals when the relationship is private and stable.
-5. Do not pass live Node references through global events. Use IDs, enums/strings, primitive values, and small value types such as `Vector3` or `Vector2i`.
-6. Do not create circular event chains. Event ownership and direction are defined in EVENT_CONTRACT.md.
-7. Event handlers must be short; expensive work is deferred or budgeted.
-8. The EventBus is intended to be registered as an Autoload named `EventBus` during integration. It is not considered wired merely because the script exists.
+1. Existing EventBus signals are preserved exactly.
+2. The owning system emits after validating/committing its state.
+3. Requests and confirmations are distinct; for example, `police_spawn_requested` is not proof of a successful spawn.
+4. No live Node references are passed through EventBus.
+5. Signal names, parameter order, units and coordinate spaces are documented in EVENT_CONTRACT.md.
+6. Subscribers connect/disconnect with lifecycle and tolerate inactive presentation scenes.
+7. Avoid circular event chains and expensive synchronous handlers.
+8. Do not add a global signal if a local signal or direct owned-component API is sufficient.
+9. Register EventBus as an Autoload named `EventBus` during the approved integration phase; do not assume it is registered until verified.
 
 ### 3.4 Resource-driven data
 
-Authored gameplay configuration belongs in Resources, generally stored as `.tres`:
-- Vehicle specifications and handling profiles.
-- Damage configuration and visual thresholds.
-- District metadata and chunk references.
-- Mission definitions and objective configuration.
-- Police unit profiles and escalation tuning.
+Use Resources (typically .tres files) for authored configuration:
+- Vehicle stats/handling profiles.
+- Damage thresholds and visual configurations.
+- District/chunk layouts and prop palettes.
+- Mission definitions/objectives/rewards.
+- Police unit profiles and wanted-level tuning.
 - Audio profiles and settings presets.
 
-Resources hold configuration, not mutable per-instance runtime state. Runtime state belongs to the owning Node or a dedicated runtime object. Avoid hardcoding content-specific values into manager logic.
+Resources hold configuration, not mutable per-instance runtime state. Runtime state remains in the owning Node/component.
 
-### 3.5 Lifecycle and ownership
+### 3.5 Ownership and lifecycle
 
-Every spawned object must have:
-- One clear owner/manager.
-- A defined acquire/spawn path.
-- A defined release/despawn path.
-- A reset method or equivalent complete state reset when pooled.
-- A maximum count and lifetime where applicable.
+Every spawned object has one owner, one spawn/acquire path, one release/despawn path, a reset contract and a hard maximum where relevant. Chunk unload must clean up chunk-owned objects and return pooled instances before freeing the chunk.
 
-No manager may leave pooled objects active, connected to stale targets, or carrying state from a previous use.
+## 4. Required directory structure
 
-## 4. Target directory structure
-
-The following structure is the required destination layout. Preserve these names and responsibilities. During migration, existing files may remain at their current paths until references and scenes are updated atomically; do not break the playable baseline merely to move files.
+Preserve the following target paths and filenames. Migration of existing files must be staged so that scene references and resource paths remain valid; do not move files in a way that breaks the playable project.
 
 ```text
 CITY-PURSUIT/
@@ -217,217 +214,173 @@ CITY-PURSUIT/
 
 ## 5. Subsystem responsibilities and dependencies
 
+Dependency direction is one-way: Core → no gameplay dependencies; City/Vehicle/Police/Missions/Gameplay depend on Core contracts; Audio/FX/UI observe events and presentation interfaces; Main is the composition root. No gameplay subsystem depends on UI.
+
 ### 5.1 Core
 
-**game_manager.gd** — Owns high-level game lifecycle, scene/session transitions, pause/resume and game-over coordination. It does not own detailed vehicle, police or mission rules.
+- **event_bus.gd:** global signal declarations and helper methods only; no authoritative game state and no service-locator behavior.
+- **game_manager.gd:** session lifecycle, scene transitions, pause/resume and game-over coordination; does not implement vehicle/police rules.
+- **object_pool.gd:** bounded acquire/release, reset, capacity and diagnostics.
+- **camera_controller.gd:** smoothed elevated/isometric follow, look-ahead, bounded zoom and impact response; never drives the vehicle.
+- **save_manager.gd:** versioned persistence of progress/settings; never serializes live Nodes or transient chase state.
+- **settings_manager.gd:** user graphics/audio/control/frame-rate settings.
+- **performance_monitor.gd:** frame time, memory where available, active counts and quality tier; may request quality changes but cannot change gameplay outcomes.
 
-**event_bus.gd** — Defines global signal names and payload types. It carries events; it must not become a storage location for gameplay state or a service locator.
-
-**object_pool.gd** — Provides bounded acquire/release reuse for configured scenes. It validates reset, active count, capacity and cleanup. Pooling is mandatory for traffic, road obstacles, effects and coins.
-
-**camera_controller.gd** — Follows the player with smoothed position/rotation, fixed or gently adaptive isometric angle, look-ahead and bounded camera lag. It must not control the vehicle or own gameplay state.
-
-**save_manager.gd** — Serializes persistent player progress and settings through versioned save data. It does not serialize live Nodes or transient chase state.
-
-**settings_manager.gd** — Owns user-selected graphics, audio, control and frame-rate settings. Systems consume settings through a stable API/events.
-
-**performance_monitor.gd** — Samples frame time, memory where available, active object counts and quality tier. It may request quality changes but must not modify gameplay outcomes.
-
-Dependencies: Core has no dependency on gameplay, UI or individual scenes.
+Core must not depend on City, Vehicle, Police, Missions, Audio, FX or UI.
 
 ### 5.2 City and streaming
 
-**chunk_manager.gd** — Converts player world position to chunk coordinates, maintains the 3×3 active window, requests missing chunks, and deactivates chunks outside the window. It owns streaming decisions, not district art content.
-
-**city_chunk.gd / city_chunk.tscn** — Represents one 50m × 50m world tile. It contains authored road/building layout references and bounded procedural decoration. It must support deterministic setup and complete teardown.
-
-**district_data.gd** — Resource describing a handcrafted district: identity, visual palette, chunk layout, landmarks, road rules, prop sets and permitted procedural decoration.
-
-**prop_spawner.gd** — Places decorative and gameplay props using district/chunk data and deterministic seeds. Repeated static decoration should use MultiMesh where practical.
-
-**traffic_manager.gd** — Owns traffic population, routes, spawn/despawn and pool access. Traffic density is bounded and updated less frequently at distance.
-
-**lighting_manager.gd** — Owns time-of-day and district lighting presets with mobile-safe shadow limits.
+- **chunk_manager.gd:** maps world position to integer chunk coordinates and maintains the 3×3 active window.
+- **city_chunk.gd / city_chunk.tscn:** one 50m × 50m tile, combining authored layout references with deterministic procedural detail.
+- **district_data.gd:** Resource for handcrafted district identity, palette, chunk layout, landmarks, road rules and prop sets.
+- **prop_spawner.gd:** deterministic, bounded prop placement from district/chunk data.
+- **traffic_manager.gd:** traffic routes, density, spawn/despawn and pool ownership.
+- **lighting_manager.gd:** time-of-day and district lighting presets with mobile-safe light/shadow limits.
 
 Chunk rules:
-- Chunk dimensions are exactly 50m × 50m in world space.
-- Keep the player's current chunk plus its eight neighbors active (3×3).
-- Chunk coordinates are integer grid coordinates; use consistent floor-based conversion for negative world coordinates.
-- A chunk has a stable coordinate identity and deterministic content seed.
-- Do not duplicate entities on chunk boundaries. Define ownership by a consistent half-open coordinate convention.
-- Spawn/despawn must not reset mission progress or persistent world state unexpectedly.
-- Preserve world-wrap behavior only if it remains an intentional world design; chunk coordinate mapping must explicitly account for it rather than silently mixing wrapped and unwrapped coordinates.
-- Loading and procedural placement must be spread across frames with a per-frame work budget.
+1. A chunk is exactly 50m × 50m in world space.
+2. The active set is the player's current chunk and its eight neighbors: exactly a 3×3 logical window.
+3. Use floor-based world-to-chunk conversion, including negative coordinates.
+4. Each chunk has a stable coordinate identity and deterministic generation seed.
+5. Define half-open chunk boundaries so an object belongs to exactly one chunk.
+6. Stream creation and procedural work across frames with a fixed work budget.
+7. On deactivation, stop chunk-owned logic and return pooled entities before freeing nodes.
+8. Mission/persistent state must survive unload/reload where required.
+9. If world wrapping remains part of gameplay, define a consistent mapping between wrapped positions and chunk coordinates; do not mix coordinate spaces implicitly.
 
-Dependencies: City depends on Core, district Resources and shared world interfaces. City must not depend on HUD or menu nodes.
+City depends on Core, district Resources and shared world queries. It must not depend on HUD or menus.
 
-### 5.3 Vehicle
+### 5.3 Vehicle and damage
 
-**vehicle_arcade.gd** — The authoritative arcade movement controller on CharacterBody3D. Owns acceleration, braking, steering response, grip, velocity, collision movement and speed calculation. It is not a realistic tire simulation.
+- **vehicle_arcade.gd:** authoritative CharacterBody3D arcade driver; acceleration, braking, steering, grip, drift integration, velocity and collision movement. No VehicleBody3D.
+- **vehicle_drift.gd:** drift state, lateral slip/grip response and intensity; emits state, does not instantiate smoke.
+- **vehicle_impact.gd:** converts collision contacts into impact direction/severity for damage and feedback.
+- **vehicle_input.gd:** common input contract.
+- **vehicle_input_player.gd:** touch/gamepad input adapter.
+- **vehicle_input_ai.gd:** AI input adapter implementing the same contract.
+- **vehicle_ai_driver.gd:** computes AI steering/throttle/brake intent; does not duplicate movement physics.
+- **vehicle_stats.gd:** Resource for handling and vehicle tuning.
+- **vehicle_audio.gd:** vehicle-local RPM/load/skid/impact audio state; global audio routing belongs to AudioManager.
+- **damage_component.gd:** authoritative health and damage levels; repair/reset and one-shot destruction.
+- **damage_visuals.gd:** visual damage and smoke derived from health/damage state.
+- **damage_config.gd:** Resource for health, impact scaling and visual thresholds.
 
-**vehicle_drift.gd** — Computes drift state, lateral slip response, grip reduction/recovery and drift intensity. It reports state changes; it does not draw smoke directly.
+Damage scope is intentionally arcade/simple: health + visual state + smoke. Do not introduce expensive soft-body deformation. Damage can affect handling through explicit configured penalties, but health remains authoritative. AI and player vehicles should share the same damage interface where practical.
 
-**vehicle_impact.gd** — Converts collision contacts into normalized impact information (direction, relative speed/severity and contact context) for damage and feedback.
-
-**vehicle_input.gd** — Defines the input interface. **vehicle_input_player.gd** maps touch/game controls to normalized steering/throttle/brake values. **vehicle_input_ai.gd** provides the same interface for AI. The driver consumes an input interface rather than checking UI controls.
-
-**vehicle_ai_driver.gd** — Produces target steering/throttle/brake for non-player vehicles. It does not duplicate vehicle movement physics.
-
-**vehicle_stats.gd** — Resource/configuration for acceleration, max speed, braking, steering, mass feel, grip, drift tuning and health baseline.
-
-**vehicle_audio.gd** — Emits/consumes vehicle audio state such as RPM/load, skid and impact; it does not own the global audio bus.
-
-**damage_component.gd** — Owns health and damage accumulation. Applies simple damage levels and exposes repair/reset. It is not a detailed soft-body simulation.
-
-**damage_visuals.gd** — Maps damage state to visual changes such as dents/panel offsets, broken lights and smoke presentation. Visual state must not become the source of health truth.
-
-**damage_config.gd** — Resource containing health thresholds, impact scaling and visual/audio thresholds.
-
-Vehicle damage contract: health is authoritative; visual damage and smoke are derived from it. At zero health, emit destruction once. Damage feedback must be bounded and pooled. Do not create unbounded detached debris.
-
-Dependencies: Vehicle depends on Core and its own Resources/components. It must not depend on UI, mission screens or menu scripts.
+Vehicle depends on Core and its own Resources/components, never on UI or mission presentation.
 
 ### 5.4 Police and pursuit
 
-**wanted_level_system.gd** — Owns Wanted Level 1–5, escalation/de-escalation thresholds, cooldowns and heat. It is the only authority for wanted level.
+- **wanted_level_system.gd:** sole authority for Wanted Level 1–5, heat, escalation/de-escalation and cooldown.
+- **police_spawner.gd:** validates positions, caps and pool capacity before spawning.
+- **police_brain.gd:** simple arcade decision logic (pursue, flank, intercept, block, recover/disengage); avoid unnecessary complex tactical simulation.
+- **police_ai.gd:** executes movement intent through the shared vehicle/driver interface.
+- **roadblock_builder.gd:** safe placement and cleanup of pooled roadblocks.
+- **spike_strip.gd:** trigger behavior, vehicle response request and lifetime/cleanup.
 
-**police_spawner.gd** — Spawns/reuses police units according to wanted level, active unit caps, valid spawn positions and pool availability.
-
-**police_brain.gd** — Chooses a simple arcade pursuit intent (pursue, intercept, flank, block, recover/disengage). Keep logic readable and bounded; do not introduce a heavyweight tactical simulation.
-
-**police_ai.gd** — Executes movement/navigation intent using the shared vehicle/driver interface. Decision-making and movement remain separate.
-
-**roadblock_builder.gd** — Validates and places pooled roadblock obstacles ahead of the player. It owns placement and cleanup, not police wanted-level calculations.
-
-**spike_strip.gd** — Defines trigger behavior and effects on vehicle tires/grip/speed. It must have a clear active lifetime and pooled cleanup.
-
-Police limits: enforce an explicit active ground-unit cap and one-helicopter cap if a helicopter unit is enabled. No spawn inside the player, solid geometry or an invalid chunk. AI update/navigation refreshes must be staggered.
-
-Dependencies: Police depends on Core, City/world queries and vehicle public interfaces. It must not depend on HUD internals.
+Police depends on Core, City/world queries and vehicle public interfaces. It must not depend on HUD internals. Spawn points must not overlap the player or blocked geometry. Stagger AI updates and navigation work.
 
 ### 5.5 Missions and score
 
-**mission_definition.gd** — Resource describing mission identity, start conditions, objectives, completion/failure conditions and rewards.
+- **mission_definition.gd:** Resource describing mission identity, objectives, conditions and rewards.
+- **mission_objective.gd:** objective runtime/progress evaluator.
+- **mission_manager.gd:** mission lifecycle and objective sequence.
+- **score_system.gd:** authoritative score, combo and reward calculations.
 
-**mission_objective.gd** — Runtime objective progress/condition evaluator. It does not directly update UI.
-
-**mission_manager.gd** — Owns current mission lifecycle and objective sequencing.
-
-**score_system.gd** — Owns score, cash, combo and reward calculations. UI receives updates through events.
-
-Dependencies: Missions may observe public vehicle/world/police events and use Core. They must not reach into private fields of those systems.
+Mission systems observe public gameplay events and use stable interfaces. They must not mutate private vehicle/police fields.
 
 ### 5.6 Gameplay interactions
 
-**destructible_manager.gd** — Coordinates eligible prop destruction, pool use and cleanup. Individual props own their local hit response and destruction trigger.
+- **destructible_manager.gd:** coordinates destructible prop lifecycle, effects and pool use.
+- **coin_manager.gd:** coin spawn/collection/reward coordination and coin pool ownership.
 
-**coin_manager.gd** — Owns coin spawn/collection/reward coordination and obtains coin instances from a pool.
+Destructible props own local hit acceptance. Managers own population, rewards and cleanup. Duplicate pickup rewards must be impossible.
 
-Props and coins must not create new scenes indefinitely during play.
+### 5.7 Audio and FX
 
-### 5.7 Audio and effects
+- **audio_manager.gd:** global buses, music, one-shots, priorities, voice limits and volume settings.
+- **world_audio.gd:** spatial ambience and world sound sources.
+- **drift_smoke.gd, impact_sparks.gd, explosion_fx.gd:** pooled, bounded, short-lived presentation only.
 
-**audio_manager.gd** — Owns global buses, music, one-shot routing, volume and concurrency limits.
-
-**world_audio.gd** — Handles spatial ambience and world-level audio sources.
-
-**drift_smoke.gd, impact_sparks.gd, explosion_fx.gd** — Present short-lived effects. They are pooled, have bounded particle counts and never own gameplay outcomes.
-
-Audio and FX subscribe to events or receive local component signals. Gameplay systems must not reference specific audio or effect scene paths.
+Gameplay requests audio/FX through EventBus IDs or private local signals; it must not reference specific audio/effect scene paths.
 
 ### 5.8 UI
 
-**hud_controller.gd** — Subscribes to score, speed, wanted, mission and notification events and updates HUD presentation.
+- **hud_controller.gd:** subscribes to score, speed, wanted, mission and notification events.
+- **speedometer.gd:** displays speed from vehicle presentation data.
+- **minimap.gd:** displays player/objective/police/chunk information; it does not own world navigation.
+- **wanted_level_ui.gd:** displays current wanted level and feedback.
+- **menus:** present menu state and send user intent to application/gameplay owners.
 
-**speedometer.gd** — Displays speed supplied by the vehicle event/state adapter.
+UI depends on Core contracts and presentation interfaces. Gameplay never depends on UI.
 
-**minimap.gd** — Displays player, objectives and relevant police/chunk information from presentation data. It does not own navigation.
+## 6. Object pooling — mandatory
 
-**wanted_level_ui.gd** — Displays the current wanted level and escalation feedback.
-
-Menu scripts own menu presentation and user intent only. They request actions through the game/application layer; they do not directly mutate vehicle, police or mission internals.
-
-Dependencies: UI depends on Core event contracts and presentation interfaces. Gameplay must never depend on UI.
-
-## 6. Object pooling policy
-
-Pooling is mandatory for:
+Pooling is required for:
 - Traffic vehicles.
-- Roadblocks and other temporary road obstacles.
-- Spike strips if they are spawned dynamically.
-- Drift smoke, impact sparks, explosions and other transient effects.
+- Roadblocks and temporary road obstacles.
+- Spike strips when dynamically spawned.
+- FX (drift smoke, sparks, explosions and other transient effects).
 - Coins and pickups.
 
-Pool requirements:
-1. Each pool has a configured scene, initial size, hard maximum and overflow policy.
-2. Acquire returns a fully initialized instance or a clear failure.
-3. Release disables collision/monitoring, processing, particles and audio; clears target references and timers; resets transforms and gameplay state.
-4. A pooled object cannot release itself twice.
-5. A pool cannot grow without a hard cap. If full, drop/defer cosmetic requests; gameplay-critical requests must follow a documented fallback.
-6. Pool metrics are visible to the performance monitor.
-7. Chunk unload must return chunk-owned pooled objects before the chunk is freed.
+Each pool must have a scene/type key, initial capacity, hard maximum and overflow policy. Acquire must initialize all state. Release must disable processing, collision, particles and audio; clear references/timers; reset transforms and gameplay state. Double-release must be harmless or rejected. Cosmetic requests may be dropped when full; gameplay-critical requests need a defined fallback. Pool metrics should be observable by PerformanceMonitor.
 
-## 7. Camera specification
+Chunk unload must return chunk-owned pooled objects before the chunk is freed.
 
-The camera is an elevated/isometric chase camera:
-- Follow the player with smooth damping and a stable viewing angle.
-- Keep enough look-ahead to show the road and upcoming obstacles.
-- Avoid excessive camera roll; small, clamped response is permitted.
-- Use bounded zoom/FOV changes only when they improve speed readability.
-- Avoid per-frame allocations and expensive post-processing.
-- Camera shake is short, subtle and driven by impact events.
-- Camera must not be parented in a way that inherits unwanted vehicle roll/pitch.
+## 7. Camera behavior
 
-## 8. Android performance strategy
+Camera is elevated/isometric and follows the player with smooth damping. It maintains a stable angle, shows enough road ahead, uses bounded look-ahead/zoom, avoids inheriting unwanted vehicle roll, and uses short subtle shake on impacts. It must not control movement or perform expensive post-processing.
 
-The 60 FPS goal corresponds to a 16.67 ms frame budget; the 30 FPS fallback corresponds to 33.33 ms. The game must favor stable frame pacing over occasional high peaks.
+## 8. Android performance policy
 
-Required practices:
-- Mobile renderer and ASTC import pipeline validated on actual target devices.
-- Bounded active chunks (3×3), bounded traffic, police and effects.
-- Distance-based update rates for non-critical AI.
-- Pool frequently created gameplay/cosmetic objects.
+- 60 FPS budget: 16.67 ms/frame; 30 FPS fallback budget: 33.33 ms/frame.
+- Enforce the nine-chunk active window and explicit caps for traffic, police and effects.
+- Use distance-based AI update cadence and stagger navigation refreshes.
 - Use MultiMesh for repeated static decoration where it reduces draw overhead.
-- Keep dynamic lights and shadow casters limited; small props should not cast shadows.
-- Avoid runtime material duplication and per-frame allocations.
-- Use LOD/visibility ranges and simple collision shapes.
-- Provide Low/Medium/High quality tiers and a safe 30 FPS mode.
-- Do not run expensive physics or navigation work for distant inactive entities.
-- Profile CPU, GPU, memory, thermal behavior and battery drain on real Android hardware.
+- Limit dynamic lights and shadow casters; small props should not cast shadows.
+- Avoid runtime material duplication, per-frame allocations and unbounded node creation.
+- Use LOD/visibility ranges, simple collision and bounded particle counts.
+- Provide Low/Medium/High quality tiers and a stable 30 FPS fallback.
+- Validate Mobile renderer and ASTC import/fallback on real target Android devices.
+- Profile CPU/GPU frame time, memory, thermal behavior and battery drain.
 
-No performance target is considered achieved from editor preview or CI export alone. Report measured device, scene, duration, frame-time percentiles, memory and thermal behavior.
+Budgets are hypotheses until measured. CI success, editor preview or an exported APK does not prove real-device performance.
 
 ## 9. Testing and acceptance gates
 
-### Architecture gate
-- All required directories and docs exist.
-- Dependencies follow the direction defined above.
-- Event names and payloads match EVENT_CONTRACT.md.
-- No new gameplay-to-UI direct calls.
+### Architecture
+- Required structure and docs are present.
+- Dependencies follow the direction above.
+- Every [EXISTS] EventBus signature matches the script.
+- No gameplay-to-UI direct calls.
+- New proposed events remain TODO until implemented and tested.
 
-### Streaming gate
-- 50m chunk mapping works for positive and negative coordinates.
-- Exactly the intended 3×3 window is active around the player.
-- Crossing chunk boundaries does not duplicate or lose owned entities.
-- Repeated load/unload does not leak nodes or pooled instances.
+### Chunk streaming
+- Correct 50m mapping for positive and negative coordinates.
+- Correct 3×3 active set around player.
+- No duplicated/missing chunk-boundary entities.
+- Repeated load/unload produces no leaked nodes or stale pool references.
+- Chunk work is spread across frames.
 
-### Vehicle gate
-- Player and AI use the same CharacterBody3D arcade movement contract.
-- Input source can be switched without changing movement code.
-- Damage health, visual feedback and smoke remain synchronized.
-- Vehicle destruction is emitted once.
+### Vehicle and damage
+- Player, police and traffic use CharacterBody3D arcade movement, not VehicleBody3D.
+- Player and AI input adapters share one driver contract.
+- Health is authoritative; visual damage/smoke follow it.
+- Destruction event fires once; repair resets damage state.
 
-### Police gate
-- Wanted Level is clamped to 1–5 when active and has a defined no-pursuit state.
-- Spawning validates positions and respects caps.
-- Roadblocks/spikes clean up and return to pools.
+### Police
+- Wanted level is bounded 1–5 during active pursuit, with a defined inactive state.
+- Spawn validation and active unit caps are enforced.
+- Roadblocks/spike strips have bounded lifetime and pool cleanup.
 
-### Mobile gate
-- CI import/parse/export checks pass.
-- A low-end Android device sustains the agreed 30 FPS target during a representative chase.
-- A capable device sustains 60 FPS where hardware permits.
-- No sustained thermal collapse, runaway memory growth or unbounded pool growth during a 15-minute test.
+### Android
+- Godot 4.3 import/parse/headless smoke and Android export checks pass.
+- Low-end device sustains agreed 30 FPS target in a representative chase.
+- Capable device sustains 60 FPS where hardware permits.
+- A 15-minute chase test shows no runaway memory/pool growth or sustained thermal collapse.
 
-## 10. Scope boundary for the current documentation phase
+Report device model, renderer, quality tier, scene, test duration, frame-time percentiles, memory and thermal behavior. Never describe unmeasured targets as achieved.
 
-This specification does not claim that the listed systems have been implemented. The current task is documentation only. No GDScript, scenes, project settings, renderer settings or gameplay systems are to be changed until the user explicitly approves Phase 0.
+## 10. Scope of this commit
+
+This phase changes documentation only. No GDScript, scene, project setting, renderer setting, asset or gameplay behavior is changed. Phase 0 implementation begins only after explicit user approval.
