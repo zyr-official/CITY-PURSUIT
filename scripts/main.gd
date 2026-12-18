@@ -550,25 +550,80 @@ func _stylized_building(p: Vector3, s: Vector3, tint: Color) -> void:
 func _tree(p: Vector3) -> void:
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius=0.16
-    trunk_mesh.bottom_radius=0.22
-    trunk_mesh.height=1.25
-    trunk_mesh.radial_segments=5
-    trunk.mesh=trunk_mesh
-    trunk.position=p+Vector3(0,0.62,0)
-    trunk.material_override=_flat_material(Color("#8B6242"))
+    trunk_mesh.top_radius = 0.16
+    trunk_mesh.bottom_radius = 0.24
+    trunk_mesh.height = 1.45
+    trunk_mesh.radial_segments = 6
+    trunk.mesh = trunk_mesh
+    trunk.position = p + Vector3(0,0.72,0)
+    trunk.material_override = _flat_material(Color("#8B6242"))
     add_child(trunk)
-    for layer in range(2):
-        var cone_node := MeshInstance3D.new()
-        var cone := CylinderMesh.new()
-        cone.top_radius=0.0
-        cone.bottom_radius=1.35-float(layer)*0.18
-        cone.height=2.45
-        cone.radial_segments=6
-        cone_node.mesh=cone
-        cone_node.position=p+Vector3(0,2.15+float(layer)*1.25,0)
-        cone_node.material_override=_flat_material(Color("#6FA84A") if layer==0 else Color("#8FBF56"))
-        add_child(cone_node)
+
+    var kind := rng.randi_range(0,2)
+    if kind == 0:
+        # Compact fir trees with layered, offset crowns.
+        for layer in range(3):
+            var crown := MeshInstance3D.new()
+            var cone := CylinderMesh.new()
+            cone.top_radius = 0.0
+            cone.bottom_radius = 1.25 - float(layer) * 0.2
+            cone.height = 2.15
+            cone.radial_segments = 7
+            crown.mesh = cone
+            crown.position = p + Vector3(0,1.9 + float(layer)*1.0,0)
+            crown.material_override = _flat_material(Color("#6FA84A") if layer % 2 == 0 else Color("#8FBF56"))
+            add_child(crown)
+    elif kind == 1:
+        # Broad-leaf trees use clustered crowns instead of a single cone.
+        var greens := [Color("#4F8B3E"),Color("#6FA84A"),Color("#8FBF56")]
+        for i in range(4):
+            var angle := TAU * float(i) / 4.0
+            var crown := MeshInstance3D.new()
+            var sphere := SphereMesh.new()
+            sphere.radial_segments = 7
+            sphere.rings = 4
+            crown.mesh = sphere
+            crown.position = p + Vector3(cos(angle)*0.62,3.35 + (0.18 if i%2==0 else 0.0),sin(angle)*0.62)
+            crown.scale = Vector3(0.9,0.88,0.9)
+            crown.material_override = _flat_material(greens[i%greens.size()])
+            add_child(crown)
+        var center_crown := MeshInstance3D.new()
+        var center_mesh := SphereMesh.new()
+        center_mesh.radial_segments = 7
+        center_mesh.rings = 4
+        center_crown.mesh = center_mesh
+        center_crown.position = p + Vector3(0,3.8,0)
+        center_crown.scale = Vector3(0.95,0.9,0.95)
+        center_crown.material_override = _flat_material(Color("#6FA84A"))
+        add_child(center_crown)
+    else:
+        # A low umbrella canopy gives residential streets a third silhouette.
+        var branch_mat := _flat_material(Color("#8B6242"))
+        for i in range(3):
+            var branch := MeshInstance3D.new()
+            var branch_mesh := CylinderMesh.new()
+            branch_mesh.top_radius = 0.07
+            branch_mesh.bottom_radius = 0.12
+            branch_mesh.height = 2.0
+            branch_mesh.radial_segments = 5
+            branch.mesh = branch_mesh
+            var angle := TAU * float(i) / 3.0
+            branch.position = p + Vector3(cos(angle)*0.55,2.25,sin(angle)*0.55)
+            branch.rotation.z = cos(angle)*deg_to_rad(28.0)
+            branch.rotation.x = sin(angle)*deg_to_rad(28.0)
+            branch.material_override = branch_mat
+            add_child(branch)
+        for i in range(3):
+            var crown := MeshInstance3D.new()
+            var sphere := SphereMesh.new()
+            sphere.radial_segments = 7
+            sphere.rings = 4
+            crown.mesh = sphere
+            var angle := TAU * float(i) / 3.0
+            crown.position = p + Vector3(cos(angle)*1.05,3.35,sin(angle)*1.05)
+            crown.scale = Vector3(0.9,0.72,0.9)
+            crown.material_override = _flat_material(Color("#75A94C") if i%2==0 else Color("#8FBF56"))
+            add_child(crown)
 
 
 func _lamp(p: Vector3) -> void:
