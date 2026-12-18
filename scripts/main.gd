@@ -373,7 +373,7 @@ func _city() -> void:
                 for sz in [-1.0,1.0]:
                     var w := rng.randf_range(8.5,10.0)
                     var d := rng.randf_range(10.0,13.0)
-                    var suburban_block := abs(bx) >= 3 or abs(bz) >= 3
+                    var suburban_block: bool = abs(bx) >= 3 or abs(bz) >= 3
                     var floors := rng.randi_range(1,3) if suburban_block else rng.randi_range(3,5)
                     if not suburban_block and rng.randf() > 0.96:
                         floors = 6
