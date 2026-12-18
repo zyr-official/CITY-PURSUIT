@@ -23,6 +23,9 @@ var last_ground_height := 0.0
 var drift_amount := 0.0
 var rollover_timer := 0.0
 var rollover_direction := 1.0
+var detachable_panels: Dictionary = {}
+var detached_parts: Dictionary = {}
+var jump_cooldown := 0.0
 
 const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
@@ -36,6 +39,7 @@ const PROFILES := {
 
 func _ready() -> void:
     _refresh_vehicle_visual()
+    _create_damage_panels()
     smoke_particles = CPUParticles3D.new()
     smoke_particles.name = "DamageSmoke"
     smoke_particles.position = Vector3(0.0, 1.05, 1.35)
@@ -70,12 +74,16 @@ func _refresh_vehicle_visual() -> void:
 
 func _physics_process(delta: float) -> void:
     hit_cooldown = maxf(0.0, hit_cooldown - delta)
+    jump_cooldown = maxf(0.0, jump_cooldown - delta)
     var spec: Dictionary = PROFILES.get(handling_profile, PROFILES["sport"])
     var throttle := Input.get_action_strength("accelerate")
     var braking := Input.get_action_strength("brake")
     var steer := Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
     var boost := Input.get_action_strength("nitro") > 0.1 and nitro > 0.0 and current_speed > 5.0
     var handbrake := Input.get_action_strength("handbrake") > 0.1
+    if Input.is_action_just_pressed("jump") and is_on_floor() and jump_cooldown <= 0.0:
+        velocity.y = 11.5 if handling_profile != "heavy" else 8.5
+        jump_cooldown = 0.65
     var engine_factor := lerpf(0.42, 1.0, clampf(engine_health / 100.0, 0.0, 1.0))
     var max_speed := float(spec["max"]) * engine_factor + max_speed_bonus
     var accel := float(spec["accel"]) * engine_factor + acceleration_bonus
@@ -166,6 +174,7 @@ func _physics_process(delta: float) -> void:
         engine_health = maxf(0.0, engine_health - damage * 0.35)
         var damaged_wheel := randi_range(0, 3)
         wheel_health[damaged_wheel] = maxf(0.0, float(wheel_health[damaged_wheel]) - damage * 2.4)
+        _detach_impact_panel()
         hit_cooldown = 0.72
         damage_level = mini(4, damage_level + 1)
         _update_damage_visual()
@@ -196,3 +205,74 @@ func _wrap_world_position() -> void:
         for node in get_tree().get_nodes_in_group("player_camera_follow"):
             if node.has_method("snap_to_target"):
                 node.snap_to_target()
+
+
+
+func _create_damage_panels() -> void:
+    var specs := {
+        "front": [Vector3(0.0,0.48,-2.36), Vector3(1.7,0.28,0.16)],
+        "rear": [Vector3(0.0,0.48,2.36), Vector3(1.7,0.28,0.16)],
+        "left": [Vector3(-1.04,0.62,0.0), Vector3(0.14,0.3,1.35)],
+        "right": [Vector3(1.04,0.62,0.0), Vector3(0.14,0.3,1.35)]
+    }
+    for key in specs:
+        var spec: Array = specs[key]
+        var panel := MeshInstance3D.new()
+        panel.name = "DamagePanel_" + key
+        var mesh := BoxMesh.new()
+        mesh.size = spec[1]
+        panel.mesh = mesh
+        panel.position = spec[0]
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.12,0.15,0.18)
+        material.metallic = 0.45
+        material.roughness = 0.42
+        panel.material_override = material
+        add_child(panel)
+        detachable_panels[key] = panel
+        detached_parts[key] = false
+
+func _detach_impact_panel() -> void:
+    var key := "front"
+    var forward := -global_transform.basis.z
+    var right := global_transform.basis.x
+    var speed_dir := velocity.normalized()
+    if absf(speed_dir.dot(right)) > absf(speed_dir.dot(forward)):
+        key = "right" if speed_dir.dot(right) < 0.0 else "left"
+    elif speed_dir.dot(forward) < 0.0:
+        key = "rear"
+    if bool(detached_parts.get(key, false)):
+        for candidate in ["front","rear","left","right"]:
+            if not bool(detached_parts.get(candidate, false)):
+                key = candidate
+                break
+    if bool(detached_parts.get(key, false)):
+        return
+    var panel := detachable_panels.get(key) as MeshInstance3D
+    if not is_instance_valid(panel):
+        return
+    var piece := RigidBody3D.new()
+    piece.name = "Detached_" + key
+    piece.mass = 2.2
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = (panel.mesh as BoxMesh).size
+    collision.shape = shape
+    piece.add_child(collision)
+    var visual := MeshInstance3D.new()
+    visual.mesh = panel.mesh
+    visual.material_override = panel.material_override
+    piece.add_child(visual)
+    get_parent().add_child(piece)
+    piece.global_transform = panel.global_transform
+    var impulse_dir := (global_transform.basis.x * randf_range(-0.7,0.7) + global_transform.basis.y * 0.8 - global_transform.basis.z * randf_range(0.4,1.0)).normalized()
+    piece.apply_central_impulse(impulse_dir * randf_range(3.0,7.0) + velocity * 0.22)
+    piece.apply_torque_impulse(Vector3(randf_range(-2.0,2.0),randf_range(-2.0,2.0),randf_range(-2.0,2.0)))
+    var cleanup := Timer.new()
+    cleanup.one_shot = true
+    cleanup.wait_time = 9.0
+    cleanup.timeout.connect(piece.queue_free)
+    piece.add_child(cleanup)
+    cleanup.start()
+    panel.visible = false
+    detached_parts[key] = true
