@@ -150,9 +150,11 @@ func _build_city() -> void:
 
 func _build_traffic() -> void:
     var lanes := [-2.5, 2.5]
-    var positions := [-48.0, -72.0, -98.0, 32.0, 58.0]
+    var positions := [-48.0, -72.0, -98.0, -125.0, -154.0, -184.0, 32.0, 58.0, 86.0, 116.0, 148.0, 180.0]
+    var traffic_colors := [Color(0.82, 0.18, 0.12), Color(0.9, 0.72, 0.12), Color(0.12, 0.62, 0.38), Color(0.65, 0.68, 0.72), Color(0.45, 0.25, 0.72), Color(0.12, 0.55, 0.72)]
     for i in range(positions.size()):
-        var traffic_car := _build_car(Vector3(lanes[i % 2], 0.55, positions[i]), [Color(0.82, 0.18, 0.12), Color(0.9, 0.72, 0.12), Color(0.12, 0.62, 0.38), Color(0.65, 0.68, 0.72), Color(0.45, 0.25, 0.72)][i], false)
+        var lane_x: float = lanes[i % lanes.size()]
+        var traffic_car := _build_car(Vector3(lane_x, 0.55, positions[i]), traffic_colors[i % traffic_colors.size()], false)
         traffic_car.name = "TrafficCar_%02d" % i
         traffic_car.add_to_group("traffic")
         traffic_car.set_script(load("res://scripts/traffic_car.gd"))
