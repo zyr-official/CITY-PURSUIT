@@ -18,7 +18,7 @@ func _process(delta: float) -> void:
 
 func _world_to_map(world: Vector3, center: Vector3) -> Vector2:
     var dx := fposmod(world.x - center.x + 200.0, 400.0) - 200.0
-    var dz := fposmod(world.z - center.z + 280.0, 560.0) - 280.0
+    var dz := fposmod(world.z - center.z + 200.0, 400.0) - 200.0
     var scale := minf(size.x, size.y) / (RANGE_METERS * 2.0)
     return size * 0.5 + Vector2(dx, dz) * scale
 
