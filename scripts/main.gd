@@ -583,6 +583,21 @@ func _vehicles() -> void:
 func _car(pos: Vector3, col: Color, cop: bool, model_file: String) -> CharacterBody3D:
     var c := CharacterBody3D.new()
     c.position = pos
+    # Soft, simple contact shadow keeps the vehicle readable without cast-shadow noise.
+    var shadow_node := MeshInstance3D.new()
+    var shadow_mesh := SphereMesh.new()
+    shadow_mesh.radial_segments = 10
+    shadow_mesh.rings = 4
+    shadow_node.mesh = shadow_mesh
+    shadow_node.position = Vector3(0,0.035,0)
+    shadow_node.scale = Vector3(1.45,0.018,2.65)
+    var shadow_mat := StandardMaterial3D.new()
+    shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    shadow_mat.albedo_color = Color(0.055,0.075,0.11,0.24)
+    shadow_node.material_override = shadow_mat
+    shadow_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    c.add_child(shadow_node)
     var cs := CollisionShape3D.new()
     var sh := BoxShape3D.new()
     sh.size = Vector3(2.0, 1.35, 4.7)
