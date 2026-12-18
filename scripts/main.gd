@@ -385,8 +385,8 @@ func _lamp(p: Vector3) -> void:
 
 func _special_city_assets() -> void:
     # Small modular green spaces, bus stop, road signs and construction props.
-    _park_patch(Vector3(0,0,0), Vector2(13,11))
-    _park_patch(Vector3(140,0,-140), Vector2(12,10))
+    _park_patch(Vector3(-105,0,-35), Vector2(13,11))
+    _park_patch(Vector3(105,0,105), Vector2(12,10))
     _bus_stop(Vector3(82,0,17), false)
     _bus_stop(Vector3(-152,0,-87), true)
     _road_sign(Vector3(12.0,0,-23.0), "30", Color(0.92,0.12,0.08))
@@ -470,7 +470,7 @@ func _gas_station(p: Vector3) -> void:
         _box(self,base+Vector3(x,1.25,-1.42),Vector3(0.68,0.42,0.08),Color(0.04,0.12,0.16),false)
         _box(self,base+Vector3(x,1.85,-1.0),Vector3(0.38,0.28,0.42),Color(0.92,0.12,0.06),false)
         _box(self,base+Vector3(x,0.16,-1.0),Vector3(1.2,0.16,0.95),Color(0.08,0.1,0.12),false)
-    _sign_board(base+Vector3(-4.2,4.65,7.65),"GAS",Color(0.96,0.20,0.07))
+    _sign_board(self,base+Vector3(-4.2,4.65,7.65),"GAS",Color(0.96,0.20,0.07))
 
 func _workshop(p: Vector3) -> void:
     var base := Vector3(p.x,0,p.z)
@@ -481,7 +481,7 @@ func _workshop(p: Vector3) -> void:
         _box(self,base+Vector3(0,0.25+float(y)*0.48,6.75),Vector3(5.0,0.055,0.06),Color(0.52,0.10,0.035),false)
     _box(self,base+Vector3(-5.3,2.0,6.62),Vector3(3.0,2.4,0.14),Color(0.05,0.15,0.22),false)
     _box(self,base+Vector3(-5.3,2.0,6.72),Vector3(2.6,1.8,0.06),Color(0.18,0.42,0.52),false)
-    _sign_board(base+Vector3(0,5.55,6.8),"AUTO",Color(0.96,0.32,0.08))
+    _sign_board(self,base+Vector3(0,5.55,6.8),"AUTO",Color(0.96,0.32,0.08))
     # Tyres and oil drums make the workshop read as a working garage.
     for i in range(3):
         var tire := MeshInstance3D.new()
@@ -515,16 +515,15 @@ func _road_sign(p: Vector3, label: String, tint: Color) -> void:
     _box(self,p+Vector3(0,1.25,0),Vector3(0.12,2.5,0.12),Color(0.16,0.18,0.19),false)
     _box(self,p+Vector3(0,2.65,0),Vector3(0.95,0.9,0.12),Color(0.94,0.94,0.87),false)
     _box(self,p+Vector3(0,2.65,0.08),Vector3(0.76,0.7,0.04),tint,false)
-    _sign_board(p+Vector3(0,2.65,0.12),label,tint)
+    _sign_board(self,p+Vector3(0,2.65,0.12),label,tint)
 
-func _sign_board(parent: Variant, p: Vector3, label: String, tint: Color) -> void:
-    var root := parent as Node3D
+func _sign_board(root: Node3D, p: Vector3, label: String, tint: Color) -> void:
     var board := Label3D.new()
     board.text = label
     board.font_size = 48
     board.pixel_size = 0.012
     board.position = p+Vector3(0,0.0,0.15)
-    board.modulate = Color.WHITE
+    board.modulate = tint
     board.outline_size = 8
     root.add_child(board)
 
