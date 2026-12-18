@@ -38,6 +38,7 @@ func _ready() -> void:
     _city()
     _street_details()
     _special_city_assets()
+    _reference_city_props()
     _vehicles()
     _mission_setup()
     _camera()
@@ -400,6 +401,14 @@ func _special_city_assets() -> void:
     _bench(Vector3(143,0,-137), PI/2.0)
     _planter(Vector3(-7,0,4))
     _planter(Vector3(136,0,-144))
+
+func _reference_city_props() -> void:
+    # Detailed modular props matching the supplied multi-angle low-poly reference.
+    var props := Node3D.new()
+    props.name = "ReferenceStyleCityProps"
+    props.set_script(load("res://scripts/city_props.gd"))
+    add_child(props)
+    props.build(self)
 
 func _park_patch(p: Vector3, size: Vector2) -> void:
     _box(self,p+Vector3(0,-0.04,0),Vector3(size.x,0.22,size.y),Color(0.31,0.66,0.22),false)
