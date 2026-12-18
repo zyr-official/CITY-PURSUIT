@@ -11,6 +11,9 @@ var nav_ready := false
 var red_light: OmniLight3D
 var blue_light: OmniLight3D
 var siren_clock := 0.0
+var siren_audio: AudioStreamPlayer3D
+var siren_phase := 0.0
+var siren_sample_rate := 22050.0
 const WORLD_HALF := 280.0
 const WORLD_SIZE := 560.0
 
@@ -31,11 +34,23 @@ func _ready() -> void:
     nav_ready = true
     red_light = _make_beacon(Vector3(-0.42,1.8,0.0), Color(1.0,0.025,0.01))
     blue_light = _make_beacon(Vector3(0.42,1.8,0.0), Color(0.02,0.2,1.0))
+    siren_audio = AudioStreamPlayer3D.new()
+    siren_audio.name = "PoliceSirenAudio"
+    var siren_stream := AudioStreamGenerator.new()
+    siren_stream.mix_rate = siren_sample_rate
+    siren_stream.buffer_length = 0.18
+    siren_audio.stream = siren_stream
+    siren_audio.volume_db = -10.0
+    siren_audio.max_distance = 105.0
+    siren_audio.unit_size = 9.0
+    add_child(siren_audio)
+    siren_audio.play()
 
 func _physics_process(delta: float) -> void:
     siren_clock += delta
     if is_instance_valid(red_light): red_light.light_energy = 2.8 if fmod(siren_clock,0.5) < 0.25 else 0.12
     if is_instance_valid(blue_light): blue_light.light_energy = 2.8 if fmod(siren_clock,0.5) >= 0.25 else 0.12
+    _fill_siren_audio()
     if not nav_ready:
         _ready()
     if not is_instance_valid(target):
@@ -151,3 +166,17 @@ func _wrap_own_position() -> bool:
     if changed:
         global_position = p
     return changed
+
+func _fill_siren_audio() -> void:
+    if not is_instance_valid(siren_audio) or not siren_audio.playing:
+        return
+    var playback := siren_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+    if playback == null:
+        return
+    var frames := playback.get_frames_available()
+    for _i in range(frames):
+        var sweep := 0.5 + 0.5 * sin(siren_clock * 3.2)
+        var frequency := 640.0 + sweep * 430.0
+        siren_phase = fposmod(siren_phase + TAU * frequency / siren_sample_rate, TAU)
+        var tone := sin(siren_phase) * 0.065
+        playback.push_frame(Vector2(tone, tone))
