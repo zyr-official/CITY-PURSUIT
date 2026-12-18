@@ -29,6 +29,9 @@ var sky_material: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
 var asphalt_material: ShaderMaterial
 var static_world_body: StaticBody3D
+var _box_mesh_cache: Dictionary = {}
+var _box_material_cache: Dictionary = {}
+var _box_shape_cache: Dictionary = {}
 var day_clock := 0.0
 var escape_timer := 0.0
 
@@ -847,13 +850,17 @@ func _add_player_headlights(vehicle: Node3D) -> void:
         vehicle.add_child(lamp)
 
 func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D:
-    # Visual nodes stay lightweight; solid world geometry shares one physics
-    # body instead of allocating a StaticBody3D for every building/road segment.
+    # Reuse immutable geometry/material resources. This reduces resource
+    # allocations and GPU state changes while keeping per-instance transforms.
     var root := Node3D.new()
     if solid:
+        var shape_key := s
+        var sh := _box_shape_cache.get(shape_key) as BoxShape3D
+        if sh == null:
+            sh = BoxShape3D.new()
+            sh.size = s
+            _box_shape_cache[shape_key] = sh
         var cs := CollisionShape3D.new()
-        var sh := BoxShape3D.new()
-        sh.size = s
         cs.shape = sh
         if parent == self and is_instance_valid(static_world_body):
             cs.position = p
@@ -864,13 +871,22 @@ func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D
             body.add_child(cs)
             parent.add_child(body)
     var mi := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = s
+    var mesh := _box_mesh_cache.get(s) as BoxMesh
+    if mesh == null:
+        mesh = BoxMesh.new()
+        mesh.size = s
+        _box_mesh_cache[s] = mesh
     mi.mesh = mesh
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = col
-    mat.roughness = 0.85
+    var material_key := col.to_rgba32()
+    var mat := _box_material_cache.get(material_key) as StandardMaterial3D
+    if mat == null:
+        mat = StandardMaterial3D.new()
+        mat.albedo_color = col
+        mat.roughness = 0.85
+        _box_material_cache[material_key] = mat
     mi.material_override = mat
+    if s.x * s.y * s.z < 90.0:
+        mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     root.add_child(mi)
     root.position = p
     parent.add_child(root)
