@@ -26,6 +26,9 @@ var next_button: Button
 var buy_button: Button
 var speed_button: Button
 var accel_button: Button
+var total_checkpoints := 0
+var unlock_notice := ""
+const UNLOCK_CHECKPOINTS := [0, 2, 4, 7, 10, 14]
 
 func setup(game_node: Node, player_node: CharacterBody3D, hud: CanvasLayer) -> void:
     game = game_node
@@ -237,6 +240,21 @@ func _load_save() -> void:
     selected = int(cfg.get_value("garage", "selected", 0))
     speed_level = clampi(int(cfg.get_value("upgrades", "speed", 0)), 0, 5)
     accel_level = clampi(int(cfg.get_value("upgrades", "acceleration", 0)), 0, 5)
+    total_checkpoints = maxi(0, int(cfg.get_value("progress", "total_checkpoints", 0)))
+
+func award_checkpoint() -> String:
+    total_checkpoints += 1
+    var unlocked_name := ""
+    for index in range(1, VEHICLES.size()):
+        if total_checkpoints >= int(UNLOCK_CHECKPOINTS[index]) and not owned.has(index):
+            owned.append(index)
+            unlocked_name = str(VEHICLES[index]["name"])
+            break
+    _save()
+    if not unlocked_name.is_empty():
+        unlock_notice = "NEW VEHICLE UNLOCKED  •  " + unlocked_name
+        return unlock_notice
+    return ""
 
 func _config_value(section: String, key: String, fallback: Variant) -> Variant:
     var cfg := ConfigFile.new()
@@ -252,4 +270,5 @@ func _save() -> void:
     cfg.set_value("upgrades", "speed", speed_level)
     cfg.set_value("upgrades", "acceleration", accel_level)
     cfg.set_value("progress", "mission_index", int(game.mission_index))
+    cfg.set_value("progress", "total_checkpoints", total_checkpoints)
     cfg.save(SAVE_PATH)
