@@ -382,17 +382,25 @@ func _city() -> void:
         for bz in range(-RADIUS,RADIUS):
             var cx := float(bx)*BLOCK+20.0
             var cz := float(bz)*BLOCK+20.0
+            # Give each neighborhood a distinct but cohesive toy-city palette.
+            var suburban_block: bool = abs(bx) >= 3 or abs(bz) >= 3
+            var district_palette: Array[Color]
+            if suburban_block:
+                district_palette = [Color("#E8D8BD"), Color("#C97861"), Color("#9BB9A4"), Color("#E6C98F"), Color("#8FA7B8")]
+            elif abs(bx) <= 1 and abs(bz) <= 1:
+                district_palette = [Color("#6E8CA0"), Color("#3E6E73"), Color("#C4554A"), Color("#D9B58B"), Color("#F3E6D4")]
+            else:
+                district_palette = [Color("#C7B7A2"), Color("#7F9AA8"), Color("#B96C5C"), Color("#D9D0BE"), Color("#6F8880")]
             for sx in [-1.0,1.0]:
                 for sz in [-1.0,1.0]:
                     var w := rng.randf_range(8.5,10.0)
                     var d := rng.randf_range(10.0,13.0)
-                    var suburban_block: bool = abs(bx) >= 3 or abs(bz) >= 3
                     var floors := rng.randi_range(1,3) if suburban_block else rng.randi_range(3,5)
                     if not suburban_block and rng.randf() > 0.96:
                         floors = 6
                     var h := float(floors)*3.1
                     var pos := Vector3(cx+sx*14.0,h*0.5,cz+sz*14.0)
-                    _stylized_building(pos,Vector3(w,h,d),palette[rng.randi_range(0,palette.size()-1)])
+                    _stylized_building(pos,Vector3(w,h,d),district_palette[rng.randi_range(0,district_palette.size()-1)])
             if (bx+bz)%3==0:
                 _box(self,Vector3(cx,0.02,cz),Vector3(8.0,0.06,22.0),Color("#343B49"),false)
             for side in [-1.0,1.0]:
@@ -712,7 +720,7 @@ func _vehicles() -> void:
     police.name="PoliceCar"
     police.target=player
     var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5),Color(0.08,0.1,0.12),Color(0.9,0.88,0.78),Color(0.12,0.32,0.68)]
-    var traffic_count := 10 if OS.has_feature("mobile") else 16
+    var traffic_count := 8 if OS.has_feature("mobile") else 16
     for i in range(traffic_count):
         var horizontal:=i%2==0
         var road:=float(rng.randi_range(-RADIUS,RADIUS))*BLOCK
