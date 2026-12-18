@@ -24,6 +24,10 @@ var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vecto
 var checkpoint_marker: MeshInstance3D
 var progression: Node
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
+var sky_material: ProceduralSkyMaterial
+var sun_light: DirectionalLight3D
+var day_clock := 0.0
+var escape_timer := 0.0
 
 func _ready() -> void:
     rng.randomize()
@@ -48,11 +52,19 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     if state != "playing": return
     clock += delta
+    _day_night(delta)
     speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
     health_label.text = "CAR %d%%" % int(player.health)
     nitro_label.text = "NITRO %d%%" % int(player.nitro)
     _mission_tick()
     var d: float = player.global_position.distance_to(police.global_position)
+    if d > 160.0:
+        escape_timer += delta
+        if escape_timer >= 8.0:
+            police.target = null
+    elif d < 125.0:
+        escape_timer = 0.0
+        police.target = player
     police_label.text = "POLICE %dm" % int(d)
     var stars := 1
     if d < 65.0: stars = 2
@@ -87,6 +99,7 @@ func _environment() -> void:
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sm := ProceduralSkyMaterial.new()
+    sky_material = sm
     sm.sky_top_color = Color(0.025,0.06,0.13)
     sm.sky_horizon_color = Color(0.35,0.44,0.55)
     sm.ground_bottom_color = Color(0.04,0.05,0.06)
@@ -109,6 +122,7 @@ func _environment() -> void:
     we.environment = env
     add_child(we)
     var sun := DirectionalLight3D.new()
+    sun_light = sun
     sun.rotation_degrees = Vector3(-48,-28,0)
     sun.light_energy = 1.15
     sun.shadow_enabled = true
@@ -204,6 +218,11 @@ func _vehicles() -> void:
     player=_car(Vector3(-4.2,0.03,24),Color(0.025,0.28,0.9),false,"rally_hatchback_caldeira.glb")
     player.name="PlayerCar"
     player.set_script(load("res://scripts/car.gd"))
+    var engine_audio := AudioStreamPlayer3D.new()
+    engine_audio.name = "EngineAudio"
+    engine_audio.set_script(load("res://scripts/engine_audio.gd"))
+    engine_audio.target = player
+    player.add_child(engine_audio)
     police=_car(Vector3(4.2,0.03,48),Color(0.05,0.06,0.08),true,"rally_sedan_candeia.glb")
     police.name="PoliceCar"
     police.set_script(load("res://scripts/police.gd"))
@@ -461,3 +480,14 @@ func _pause_world(paused: bool) -> void:
     if is_instance_valid(police): police.set_physics_process(not paused)
     for n in get_tree().get_nodes_in_group("traffic"):
         n.set_physics_process(not paused)
+
+func _day_night(delta: float) -> void:
+    day_clock = fposmod(day_clock + delta * 0.0022, TAU)
+    var daylight := clampf(0.5 + sin(day_clock), 0.0, 1.0)
+    if is_instance_valid(sun_light):
+        sun_light.rotation_degrees = Vector3(-18.0 - daylight * 58.0, -28.0, 0.0)
+        sun_light.light_energy = 0.12 + daylight * 1.18
+        sun_light.light_color = Color(0.48,0.58,0.82).lerp(Color(1.0,0.88,0.7), daylight)
+    if sky_material != null:
+        sky_material.sky_top_color = Color(0.008,0.016,0.045).lerp(Color(0.12,0.32,0.62), daylight)
+        sky_material.sky_horizon_color = Color(0.045,0.055,0.1).lerp(Color(0.68,0.72,0.78), daylight)
