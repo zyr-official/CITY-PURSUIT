@@ -1,386 +1,357 @@
 extends Node3D
-
-var player
-var police
+const BLOCK := 70.0
+const RADIUS := 3
+const ROAD := 17.0
+var rng := RandomNumberGenerator.new()
+var player: CharacterBody3D
+var police: CharacterBody3D
 var speed_label: Label
-var distance_label: Label
-var mission_label: Label
-var status_label: Label
-var nitro_label: Label
+var police_label: Label
+var info_label: Label
 var health_label: Label
+var nitro_label: Label
 var overlay: ColorRect
-var overlay_title: Label
-var overlay_message: Label
-var resume_button: Button
-var elapsed_time := 0.0
-var close_time := 0.0
-var escape_time := 0.0
-var game_state := "playing"
+var title_label: Label
+var message_label: Label
+var start_button: Button
+var state := "ready"
+var clock := 0.0
 
 func _ready() -> void:
-    randomize()
-    _setup_input()
-    _build_world()
-    _build_city()
-    _build_traffic()
-    player = _build_car(Vector3(0, 0.55, 8), Color(0.05, 0.48, 0.95), false)
-    player.name = "PlayerCar"
-    player.set_script(load("res://scripts/car.gd"))
-    police = _build_car(Vector3(0, 0.55, 20), Color(0.08, 0.08, 0.1), true)
-    police.name = "PoliceCar"
-    police.set_script(load("res://scripts/police.gd"))
-    police.target = player
-    _build_camera()
-    _build_hud()
-    _build_game_overlay()
-    game_state = "ready"
-    _set_world_running(false)
-    overlay_title.text = "CITY PURSUIT"
-    overlay_message.text = "Dodge traffic, build speed and keep the police far behind. Hold the touch buttons to drive."
-    resume_button.text = "START PURSUIT"
+    rng.randomize()
+    _input_setup()
+    _environment()
+    _city()
+    _vehicles()
+    _camera()
+    _hud()
+    _menu()
+    _pause_world(true)
+    title_label.text = "CITY PURSUIT"
+    message_label.text = "OPEN CITY • FREE DRIVE • POLICE CHASE\nExplore the streets, avoid traffic and lose the patrol."
+    start_button.text = "ENTER THE CITY"
     overlay.visible = true
 
 func _process(delta: float) -> void:
-    if game_state != "playing":
-        return
-    elapsed_time += delta
-    if is_instance_valid(player) and speed_label:
-        speed_label.text = "SPEED  %03d km/h" % int(player.current_speed * 3.2)
-        nitro_label.text = "NITRO  %d%%" % int(player.nitro)
-        health_label.text = "CAR CONDITION  %d%%" % int(player.health)
-        if player.health <= 0.0:
-            _finish_game(false)
-            return
-    if is_instance_valid(player) and is_instance_valid(police):
-        var distance: float = player.global_position.distance_to(police.global_position)
-        distance_label.text = "POLICE DISTANCE  %dm" % int(distance)
-        mission_label.text = "SURVIVE  %02d:%02d  |  ESCAPE: %02d/12" % [int(elapsed_time / 60.0), int(elapsed_time) % 60, int(escape_time)]
-        if distance < 4.5:
-            close_time += delta
-        else:
-            close_time = maxf(0.0, close_time - delta * 0.7)
-        if distance > 58.0:
-            escape_time += delta
-        else:
-            escape_time = maxf(0.0, escape_time - delta * 0.5)
-        if close_time >= 2.5:
-            _finish_game(false)
-        elif escape_time >= 12.0:
-            _finish_game(true)
+    if state != "playing": return
+    clock += delta
+    speed_label.text = "%03d KM/H" % int(player.current_speed * 3.6)
+    health_label.text = "CAR %d%%" % int(player.health)
+    nitro_label.text = "NITRO %d%%" % int(player.nitro)
+    var d := player.global_position.distance_to(police.global_position)
+    police_label.text = "POLICE %dm" % int(d)
+    var stars := 1
+    if d < 38.0: stars = 2
+    if d < 20.0: stars = 3
+    info_label.text = "WANTED " + "★".repeat(stars) + "   %02d:%02d" % [int(clock / 60.0), int(clock) % 60]
+    if d < 3.4 or player.health <= 0.0:
+        state = "busted"
+        _pause_world(true)
+        title_label.text = "BUSTED"
+        message_label.text = "The patrol caught you. Try another route and use the handbrake."
+        start_button.text = "RESTART"
+        overlay.visible = true
 
-func _setup_input() -> void:
-    _add_key("accelerate", KEY_W)
-    _add_key("accelerate", KEY_UP)
-    _add_key("brake", KEY_S)
-    _add_key("brake", KEY_DOWN)
-    _add_key("steer_left", KEY_A)
-    _add_key("steer_left", KEY_LEFT)
-    _add_key("steer_right", KEY_D)
-    _add_key("steer_right", KEY_RIGHT)
-    _add_key("nitro", KEY_SHIFT)
+func _input_setup() -> void:
+    _key("accelerate", KEY_W); _key("accelerate", KEY_UP)
+    _key("brake", KEY_S); _key("brake", KEY_DOWN)
+    _key("steer_left", KEY_A); _key("steer_left", KEY_LEFT)
+    _key("steer_right", KEY_D); _key("steer_right", KEY_RIGHT)
+    _key("nitro", KEY_SHIFT); _key("handbrake", KEY_SPACE)
 
-func _add_key(action: String, key: Key) -> void:
-    if not InputMap.has_action(action):
-        InputMap.add_action(action)
-    var event := InputEventKey.new()
-    event.physical_keycode = key
-    InputMap.action_add_event(action, event)
+func _key(action: String, key: Key) -> void:
+    if not InputMap.has_action(action): InputMap.add_action(action)
+    var e := InputEventKey.new()
+    e.physical_keycode = key
+    InputMap.action_add_event(action, e)
 
-func _build_world() -> void:
-    var world := WorldEnvironment.new()
+func _environment() -> void:
+    var we := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
-    var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.08, 0.18, 0.34)
-    sky_material.sky_horizon_color = Color(0.55, 0.68, 0.78)
-    sky_material.ground_bottom_color = Color(0.07, 0.09, 0.1)
-    sky_material.ground_horizon_color = Color(0.35, 0.4, 0.42)
-    sky.sky_material = sky_material
+    var sm := ProceduralSkyMaterial.new()
+    sm.sky_top_color = Color(0.025,0.06,0.13)
+    sm.sky_horizon_color = Color(0.35,0.44,0.55)
+    sm.ground_bottom_color = Color(0.04,0.05,0.06)
+    sm.ground_horizon_color = Color(0.2,0.25,0.29)
+    sky.sky_material = sm
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.55, 0.64, 0.78)
-    env.ambient_light_energy = 0.9
+    env.ambient_light_color = Color(0.58,0.66,0.78)
+    env.ambient_light_energy = 0.85
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 1.05
     env.fog_enabled = true
-    env.fog_light_color = Color(0.48, 0.58, 0.68)
-    env.fog_density = 0.0018
-    env.glow_enabled = true
-    env.glow_intensity = 0.35
-    world.environment = env
-    add_child(world)
+    env.fog_light_color = Color(0.3,0.38,0.48)
+    env.fog_density = 0.0008
+    we.environment = env
+    add_child(we)
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -30, 0)
-    sun.light_energy = 1.25
-    sun.shadow_enabled = false
-    sun.directional_shadow_max_distance = 90.0
+    sun.rotation_degrees = Vector3(-48,-28,0)
+    sun.light_energy = 1.15
+    sun.shadow_enabled = true
+    sun.directional_shadow_max_distance = 110
     add_child(sun)
-    _add_box(self, Vector3(0, -0.65, -500), Vector3(180, 1, 1200), Color(0.10, 0.18, 0.14), true)
-    _add_box(self, Vector3(0, -0.12, -500), Vector3(15.5, 0.18, 1200), Color(0.24, 0.25, 0.27), false)
-    _add_box(self, Vector3(0, -0.025, -500), Vector3(13, 0.12, 1200), Color(0.055, 0.065, 0.08), false)
-    for side in [-1.0, 1.0]:
-        _add_box(self, Vector3(side * 7.15, 0.0, -500), Vector3(0.18, 0.08, 1200), Color(0.92, 0.82, 0.52), false)
+    _box(self, Vector3(0,-0.8,0), Vector3(560,0.8,560), Color(0.11,0.16,0.13), false)
 
-func _build_city() -> void:
-    _add_box(self, Vector3(0, 0.02, -500), Vector3(0.14, 0.03, 1200), Color(0.95, 0.76, 0.28), false)
-    for z in range(-1090, 90, 12):
-        _add_box(self, Vector3(-3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
-        _add_box(self, Vector3(3.2, 0.02, z), Vector3(0.12, 0.03, 5), Color(0.85, 0.85, 0.8), false)
-    for x in [-22, -15, 15, 22]:
-        for z in range(-1080, 80, 56):
-            var h := randf_range(9.0, 23.0)
-            var w := randf_range(7.0, 10.0)
-            var d := randf_range(10.0, 15.0)
-            var tint := Color(randf_range(0.12, 0.24), randf_range(0.16, 0.28), randf_range(0.22, 0.36))
-            _add_box(self, Vector3(x, h * 0.5 - 0.1, z), Vector3(w, h, d), tint, true)
-            var face_x: float = x + (w * 0.5 + 0.035) if x < 0 else x - (w * 0.5 + 0.035)
-            for floor_index in range(1, int(h / 3.2)):
-                for window_index in range(2):
-                    var wz := z - d * 0.25 + float(window_index) * d * 0.5
-                    var window_color := Color(0.18, 0.58, 0.78) if randf() > 0.22 else Color(0.95, 0.68, 0.28)
-                    _add_box(self, Vector3(face_x, float(floor_index) * 3.0, wz), Vector3(0.045, 1.15, 1.35), window_color, false)
-            _add_box(self, Vector3(x, h - 0.05, z), Vector3(w + 0.35, 0.18, d + 0.35), Color(0.28, 0.32, 0.38), false)
-    for z in range(-1060, 70, 56):
-        for side in [-1.0, 1.0]:
-            var lamp_x: float = side * 7.8
-            _add_box(self, Vector3(lamp_x, 2.8, z), Vector3(0.12, 5.6, 0.12), Color(0.12, 0.14, 0.17), false)
-            _add_box(self, Vector3(lamp_x - side * 0.65, 5.55, z), Vector3(1.35, 0.12, 0.12), Color(0.12, 0.14, 0.17), false)
-            _add_box(self, Vector3(lamp_x - side * 1.2, 5.48, z), Vector3(0.38, 0.16, 0.34), Color(1.0, 0.82, 0.52), false)
+func _city() -> void:
+    for i in range(-RADIUS,RADIUS+1):
+        var p := float(i)*BLOCK
+        _box(self, Vector3(p,-0.12,0), Vector3(ROAD,0.22,560), Color(0.055,0.065,0.078), false)
+        _box(self, Vector3(0,-0.12,p), Vector3(560,0.22,ROAD), Color(0.055,0.065,0.078), false)
+        _box(self, Vector3(p-10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
+        _box(self, Vector3(p+10,0,0), Vector3(2,0.16,560), Color(0.32,0.34,0.35), false)
+        _box(self, Vector3(0,0,p-10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
+        _box(self, Vector3(0,0,p+10), Vector3(560,0.16,2), Color(0.32,0.34,0.35), false)
+        for n in range(-13,14):
+            var a := float(n)*20.0
+            _box(self, Vector3(p,0.015,a), Vector3(0.14,0.025,6), Color(0.88,0.8,0.58), false)
+            _box(self, Vector3(a,0.015,p), Vector3(6,0.025,0.14), Color(0.88,0.8,0.58), false)
+    var palette := [Color(0.25,0.29,0.34),Color(0.34,0.31,0.28),Color(0.22,0.27,0.33),Color(0.38,0.36,0.33),Color(0.27,0.32,0.34)]
+    for bx in range(-RADIUS,RADIUS):
+        for bz in range(-RADIUS,RADIUS):
+            var cx := float(bx)*BLOCK+35
+            var cz := float(bz)*BLOCK+35
+            for sx in [-1.0,1.0]:
+                for sz in [-1.0,1.0]:
+                    var w := rng.randf_range(15,19)
+                    var dep := rng.randf_range(15,19)
+                    var h := rng.randf_range(14,39)
+                    var pos := Vector3(cx+sx*rng.randf_range(12,15),h/2,cz+sz*rng.randf_range(12,15))
+                    var col: Color = palette[rng.randi_range(0,palette.size()-1)]
+                    _box(self,pos,Vector3(w,h,dep),col,true)
+                    _box(self,pos+Vector3(0,h/2+0.2,0),Vector3(w+0.4,0.4,dep+0.4),Color(0.12,0.15,0.19),false)
+                    for floor_i in range(1,int(h/3.5)):
+                        for side in [-1.0,1.0]:
+                            var wc := Color(0.5,0.72,0.85) if rng.randf()>0.3 else Color(0.95,0.68,0.3)
+                            _box(self,Vector3(pos.x+side*(w/2+0.025),pos.y-h/2+floor_i*3.5,pos.z),Vector3(0.05,1.3,2.4),wc,false)
+                            _box(self,Vector3(pos.x,pos.y-h/2+floor_i*3.5,pos.z+side*(dep/2+0.025)),Vector3(2.4,1.3,0.05),wc,false)
+            if (bx+bz)%2==0:
+                _box(self,Vector3(cx,0.08,cz),Vector3(10,0.16,10),Color(0.13,0.24,0.16),false)
+                _tree(Vector3(cx-3,0,cz-3)); _tree(Vector3(cx+3,0,cz+3))
+    for i in range(-RADIUS,RADIUS+1):
+        for j in range(-RADIUS,RADIUS+1):
+            var x := float(i)*BLOCK
+            var z := float(j)*BLOCK
+            _lamp(Vector3(x+11.5,0,z+17))
+            _lamp(Vector3(x-11.5,0,z-17))
+            _tree(Vector3(x+12,0,z+30))
 
-func _build_traffic() -> void:
-    var lanes := [-2.5, 2.5]
-    var positions := [-48.0, -72.0, -98.0, -125.0, -154.0, -184.0, 32.0, 58.0, 86.0, 116.0, 148.0, 180.0]
-    var traffic_colors := [Color(0.82, 0.18, 0.12), Color(0.9, 0.72, 0.12), Color(0.12, 0.62, 0.38), Color(0.65, 0.68, 0.72), Color(0.45, 0.25, 0.72), Color(0.12, 0.55, 0.72)]
-    for i in range(positions.size()):
-        var lane_x: float = lanes[i % lanes.size()]
-        var traffic_car := _build_car(Vector3(lane_x, 0.55, positions[i]), traffic_colors[i % traffic_colors.size()], false)
-        traffic_car.name = "TrafficCar_%02d" % i
-        traffic_car.add_to_group("traffic")
-        traffic_car.set_script(load("res://scripts/traffic_car.gd"))
+func _tree(p: Vector3) -> void:
+    _box(self,p+Vector3(0,1.2,0),Vector3(0.4,2.4,0.4),Color(0.22,0.13,0.08),false)
+    var crown := MeshInstance3D.new()
+    var m := SphereMesh.new()
+    m.radius=1.7; m.height=3.4
+    crown.mesh=m
+    crown.position=p+Vector3(0,3.3,0)
+    var mat:=StandardMaterial3D.new()
+    mat.albedo_color=Color(0.07,rng.randf_range(0.18,0.3),0.12)
+    crown.material_override=mat
+    add_child(crown)
 
-func _add_box(parent: Node3D, pos: Vector3, size: Vector3, color: Color, collision: bool) -> Node3D:
-    var node: Node3D
-    if collision:
-        var body := StaticBody3D.new()
-        var collider := CollisionShape3D.new()
-        var shape := BoxShape3D.new()
-        shape.size = size
-        collider.shape = shape
-        body.add_child(collider)
-        node = body
+func _lamp(p: Vector3) -> void:
+    _box(self,p+Vector3(0,3,0),Vector3(0.16,6,0.16),Color(0.07,0.09,0.12),false)
+    _box(self,p+Vector3(0.8,5.9,0),Vector3(1.7,0.12,0.16),Color(0.07,0.09,0.12),false)
+    var mat:=StandardMaterial3D.new()
+    mat.albedo_color=Color(1,0.75,0.38)
+    mat.emission_enabled=true
+    mat.emission=Color(1,0.45,0.12)
+    _box_mat(self,p+Vector3(1.5,5.8,0),Vector3(0.5,0.16,0.4),mat)
+
+func _vehicles() -> void:
+    player=_car(Vector3(-4.2,0.58,24),Color(0.025,0.28,0.9),false)
+    player.name="PlayerCar"
+    player.set_script(load("res://scripts/car.gd"))
+    police=_car(Vector3(4.2,0.58,48),Color(0.05,0.06,0.08),true)
+    police.name="PoliceCar"
+    police.set_script(load("res://scripts/police.gd"))
+    police.target=player
+    var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5)]
+    for i in range(16):
+        var horizontal:=i%2==0
+        var road:=float(rng.randi_range(-RADIUS,RADIUS))*BLOCK
+        var lane:=rng.randf_range(-5.3,5.3)
+        var pos: Vector3
+        var dir: Vector3
+        if horizontal:
+            pos=Vector3(rng.randf_range(-230,230),0.58,road+lane)
+            dir=Vector3.RIGHT if i%4==0 else Vector3.LEFT
+        else:
+            pos=Vector3(road+lane,0.58,rng.randf_range(-230,230))
+            dir=Vector3.FORWARD if i%4==1 else Vector3.BACK
+        var t:=_car(pos,colors[i%colors.size()],false)
+        t.add_to_group("traffic")
+        t.set_script(load("res://scripts/traffic_car.gd"))
+        t.travel_direction=dir
+        t.cruise_speed=rng.randf_range(8,14)
+
+func _car(pos: Vector3, col: Color, cop: bool) -> CharacterBody3D:
+    var c:=CharacterBody3D.new()
+    c.position=pos
+    var cs:=CollisionShape3D.new()
+    var sh:=BoxShape3D.new()
+    sh.size=Vector3(1.9,0.85,4.0)
+    cs.shape=sh
+    c.add_child(cs)
+    _box(c,Vector3(0,0.02,0),Vector3(1.9,0.58,4),col,false)
+    _box(c,Vector3(0,0.48,-0.2),Vector3(1.52,0.68,2.05),Color(0.045,0.09,0.14),false)
+    _box(c,Vector3(0,0.83,-0.2),Vector3(1.56,0.08,2.08),col.lightened(0.12),false)
+    _box(c,Vector3(0,0.05,-1.94),Vector3(1.65,0.18,0.08),Color(1,0.9,0.7),false)
+    _box(c,Vector3(0,0.05,1.94),Vector3(1.65,0.18,0.08),Color(0.9,0.02,0.01),false)
+    for x in [-1.0,1.0]:
+        for z in [-1.25,1.25]:
+            var wheel:=MeshInstance3D.new()
+            var cm:=CylinderMesh.new()
+            cm.top_radius=0.37; cm.bottom_radius=0.37; cm.height=0.24
+            wheel.mesh=cm
+            wheel.rotation_degrees.z=90
+            wheel.position=Vector3(x,-0.22,z)
+            var wm:=StandardMaterial3D.new()
+            wm.albedo_color=Color(0.012,0.016,0.02)
+            wheel.material_override=wm
+            c.add_child(wheel)
+    if cop:
+        _box(c,Vector3(0,0.91,-0.2),Vector3(1.08,0.13,0.3),Color(0.02,0.02,0.03),false)
+        var bm:=StandardMaterial3D.new()
+        bm.albedo_color=Color(0.02,0.12,1)
+        bm.emission_enabled=true; bm.emission=Color(0.02,0.12,1)
+        var rm:=StandardMaterial3D.new()
+        rm.albedo_color=Color(1,0.02,0.01)
+        rm.emission_enabled=true; rm.emission=Color(1,0.02,0.01)
+        _box_mat(c,Vector3(-0.32,1.02,-0.2),Vector3(0.38,0.18,0.34),bm)
+        _box_mat(c,Vector3(0.32,1.02,-0.2),Vector3(0.38,0.18,0.34),rm)
+        _box(c,Vector3(0,0.38,0),Vector3(1.94,0.08,3.7),Color(0.9,0.9,0.88),false)
+    add_child(c)
+    return c
+
+func _box(parent: Node3D,p: Vector3,s: Vector3,col: Color,solid: bool) -> Node3D:
+    var root: Node3D
+    if solid:
+        var body:=StaticBody3D.new()
+        var cs:=CollisionShape3D.new()
+        var sh:=BoxShape3D.new()
+        sh.size=s; cs.shape=sh
+        body.add_child(cs); root=body
     else:
-        node = Node3D.new()
-    var mesh_instance := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    mesh_instance.mesh = mesh
-    var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    material.roughness = 0.9
-    mesh_instance.material_override = material
-    node.add_child(mesh_instance)
-    node.position = pos
-    parent.add_child(node)
-    return node
+        root=Node3D.new()
+    var mi:=MeshInstance3D.new()
+    var mesh:=BoxMesh.new()
+    mesh.size=s; mi.mesh=mesh
+    var mat:=StandardMaterial3D.new()
+    mat.albedo_color=col; mat.roughness=0.85
+    mi.material_override=mat
+    root.add_child(mi); root.position=p; parent.add_child(root)
+    return root
 
-func _build_car(pos: Vector3, color: Color, is_police: bool) -> CharacterBody3D:
-    var car := CharacterBody3D.new()
-    car.position = pos
-    var collider := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(1.8, 0.9, 3.6)
-    collider.shape = shape
-    car.add_child(collider)
-    _add_box(car, Vector3(0, 0.05, 0), Vector3(1.8, 0.65, 3.6), color, false)
-    _add_box(car, Vector3(0, 0.52, -0.25), Vector3(1.38, 0.68, 1.72), Color(0.045, 0.09, 0.14), false)
-    _add_box(car, Vector3(0, 0.9, -0.25), Vector3(1.42, 0.08, 1.78), color.darkened(0.22), false)
-    _add_box(car, Vector3(0, 0.12, -1.84), Vector3(1.65, 0.22, 0.08), Color(0.92, 0.9, 0.72), false)
-    _add_box(car, Vector3(0, 0.12, 1.84), Vector3(1.65, 0.22, 0.08), Color(0.85, 0.035, 0.025), false)
-    for x in [-0.98, 0.98]:
-        for z in [-1.15, 1.15]:
-            var wheel := MeshInstance3D.new()
-            var cylinder := CylinderMesh.new()
-            cylinder.top_radius = 0.36
-            cylinder.bottom_radius = 0.36
-            cylinder.height = 0.24
-            wheel.mesh = cylinder
-            wheel.rotation_degrees.z = 90
-            var wheel_mat := StandardMaterial3D.new()
-            wheel_mat.albedo_color = Color(0.018, 0.02, 0.025)
-            wheel_mat.roughness = 0.98
-            wheel.material_override = wheel_mat
-            wheel.position = Vector3(x, -0.22, z)
-            car.add_child(wheel)
-            _add_box(car, Vector3(x * 1.015, -0.22, z), Vector3(0.055, 0.32, 0.32), Color(0.42, 0.46, 0.5), false)
-    if is_police:
-        _add_box(car, Vector3(0, 0.94, -0.25), Vector3(1.0, 0.12, 0.28), Color(0.08, 0.08, 0.1), false)
-        var blue_mat := StandardMaterial3D.new()
-        blue_mat.albedo_color = Color(0.04, 0.18, 1.0)
-        blue_mat.emission_enabled = true
-        blue_mat.emission = Color(0.04, 0.18, 1.0)
-        var red_mat := StandardMaterial3D.new()
-        red_mat.albedo_color = Color(1.0, 0.025, 0.015)
-        red_mat.emission_enabled = true
-        red_mat.emission = Color(1.0, 0.025, 0.015)
-        _add_material_box(car, Vector3(-0.34, 1.03, -0.25), Vector3(0.34, 0.16, 0.34), blue_mat)
-        _add_material_box(car, Vector3(0.34, 1.03, -0.25), Vector3(0.34, 0.16, 0.34), red_mat)
-    add_child(car)
-    return car
+func _box_mat(parent: Node3D,p: Vector3,s: Vector3,mat: Material) -> void:
+    var mi:=MeshInstance3D.new()
+    var mesh:=BoxMesh.new()
+    mesh.size=s; mi.mesh=mesh; mi.material_override=mat
+    mi.position=p; parent.add_child(mi)
 
-func _add_material_box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> void:
-    var instance := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    instance.mesh = mesh
-    instance.material_override = material
-    instance.position = pos
-    parent.add_child(instance)
+func _camera() -> void:
+    var cam:=Camera3D.new()
+    cam.position=Vector3(0,8,15)
+    cam.fov=74
+    cam.current=true
+    add_child(cam)
+    var follow:=Node.new()
+    follow.set_script(load("res://scripts/camera_follow.gd"))
+    follow.target=player; follow.camera=cam
+    add_child(follow)
 
-func _build_camera() -> void:
-    var camera := Camera3D.new()
-    camera.position = Vector3(0, 7, 15)
-    camera.rotation_degrees = Vector3(-18, 0, 0)
-    camera.current = true
-    add_child(camera)
-    var follower := Node.new()
-    follower.set_script(load("res://scripts/camera_follow.gd"))
-    follower.set("target", player)
-    follower.set("camera", camera)
-    add_child(follower)
-
-func _build_hud() -> void:
-    var layer := CanvasLayer.new()
-    layer.name = "HUD"
-    add_child(layer)
-    var panel := ColorRect.new()
-    panel.color = Color(0.02, 0.03, 0.05, 0.72)
-    panel.position = Vector2(12, 12)
-    panel.size = Vector2(480, 126)
+func _hud() -> void:
+    var layer:=CanvasLayer.new()
+    layer.name="HUD"; add_child(layer)
+    var panel:=ColorRect.new()
+    panel.color=Color(0.015,0.025,0.045,0.78)
+    panel.position=Vector2(14,14); panel.size=Vector2(315,108)
     layer.add_child(panel)
-    speed_label = Label.new()
-    speed_label.position = Vector2(12, 8)
-    speed_label.add_theme_font_size_override("font_size", 21)
-    panel.add_child(speed_label)
-    distance_label = Label.new()
-    distance_label.position = Vector2(12, 38)
-    distance_label.add_theme_font_size_override("font_size", 15)
-    panel.add_child(distance_label)
-    mission_label = Label.new()
-    mission_label.position = Vector2(12, 59)
-    mission_label.add_theme_font_size_override("font_size", 12)
-    panel.add_child(mission_label)
-    nitro_label = Label.new()
-    nitro_label.position = Vector2(12, 80)
-    nitro_label.add_theme_font_size_override("font_size", 12)
-    panel.add_child(nitro_label)
-    health_label = Label.new()
-    health_label.position = Vector2(190, 80)
-    health_label.add_theme_font_size_override("font_size", 12)
-    panel.add_child(health_label)
-    var pause_button := Button.new()
-    pause_button.text = "Ⅱ"
-    pause_button.position = Vector2(850, 14)
-    pause_button.size = Vector2(92, 54)
-    pause_button.add_theme_font_size_override("font_size", 24)
-    layer.add_child(pause_button)
-    pause_button.pressed.connect(_toggle_pause)
-    _touch_button(layer, "◀", Vector2(24, -105), "steer_left", false)
-    _touch_button(layer, "▶", Vector2(112, -105), "steer_right", false)
-    _touch_button(layer, "▲", Vector2(-105, -105), "accelerate", true)
-    _touch_button(layer, "▼", Vector2(-105, -35), "brake", true)
-    _touch_button(layer, "N₂O", Vector2(-105, -175), "nitro", true)
+    speed_label=_label(panel,Vector2(14,7),27,"000 KM/H")
+    police_label=_label(panel,Vector2(14,42),16,"POLICE --m")
+    info_label=_label(panel,Vector2(14,68),14,"WANTED ★")
+    var rp:=ColorRect.new()
+    rp.color=Color(0.015,0.025,0.045,0.78)
+    rp.anchor_left=1; rp.anchor_right=1
+    rp.position=Vector2(-170,14); rp.size=Vector2(156,74)
+    layer.add_child(rp)
+    health_label=_label(rp,Vector2(10,8),14,"CAR 100%")
+    nitro_label=_label(rp,Vector2(10,37),14,"NITRO 100%")
+    var pause:=Button.new()
+    pause.text="Ⅱ"; pause.position=Vector2(850,105); pause.size=Vector2(82,56)
+    layer.add_child(pause); pause.pressed.connect(_pause)
+    _touch(layer,"◀",Vector2(22,-96),"steer_left",false)
+    _touch(layer,"▶",Vector2(108,-96),"steer_right",false)
+    _touch(layer,"▲",Vector2(-96,-102),"accelerate",true)
+    _touch(layer,"▼",Vector2(-96,-30),"brake",true)
+    _touch(layer,"N₂O",Vector2(-96,-174),"nitro",true)
+    _touch(layer,"DRIFT",Vector2(196,-96),"handbrake",false)
 
-func _touch_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String, right_side: bool) -> void:
-    var button := Button.new()
-    button.text = caption
-    button.size = Vector2(76, 62)
-    button.anchor_top = 1.0
-    button.anchor_bottom = 1.0
-    if right_side:
-        button.anchor_left = 1.0
-        button.anchor_right = 1.0
-        button.position = offset
+func _label(parent: Control,p: Vector2,size: int,value: String) -> Label:
+    var l:=Label.new()
+    l.position=p; l.text=value
+    l.add_theme_font_size_override("font_size",size)
+    l.add_theme_color_override("font_color",Color(0.92,0.96,1))
+    parent.add_child(l); return l
+
+func _touch(layer: CanvasLayer,txt: String,off: Vector2,action: String,right: bool) -> void:
+    var b:=Button.new()
+    b.text=txt; b.size=Vector2(74,62)
+    b.anchor_top=1; b.anchor_bottom=1
+    if right:
+        b.anchor_left=1; b.anchor_right=1; b.position=off
     else:
-        button.position = Vector2(24, 0) + offset
-    button.add_theme_font_size_override("font_size", 27)
-    layer.add_child(button)
-    button.button_down.connect(func(): Input.action_press(action))
-    button.button_up.connect(func(): Input.action_release(action))
+        b.position=Vector2(20,0)+off
+    b.add_theme_font_size_override("font_size",19)
+    layer.add_child(b)
+    b.button_down.connect(func(): Input.action_press(action))
+    b.button_up.connect(func(): Input.action_release(action))
 
-
-func _build_game_overlay() -> void:
-    var layer := get_node("HUD") as CanvasLayer
-    overlay = ColorRect.new()
-    overlay.color = Color(0.015, 0.025, 0.045, 0.92)
+func _menu() -> void:
+    var layer:=get_node("HUD") as CanvasLayer
+    overlay=ColorRect.new()
+    overlay.color=Color(0.01,0.02,0.04,0.92)
     overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    overlay.visible = false
     layer.add_child(overlay)
-    var center := VBoxContainer.new()
-    center.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-    center.position = Vector2(-210, -125)
-    center.size = Vector2(420, 250)
-    center.add_theme_constant_override("separation", 18)
-    overlay.add_child(center)
-    overlay_title = Label.new()
-    overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    overlay_title.add_theme_font_size_override("font_size", 34)
-    center.add_child(overlay_title)
-    overlay_message = Label.new()
-    overlay_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    overlay_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    overlay_message.add_theme_font_size_override("font_size", 18)
-    center.add_child(overlay_message)
-    resume_button = Button.new()
-    resume_button.text = "START PURSUIT"
-    resume_button.custom_minimum_size = Vector2(0, 54)
-    center.add_child(resume_button)
-    resume_button.pressed.connect(_resume_game)
-    var restart_button := Button.new()
-    restart_button.text = "RESTART RACE"
-    restart_button.custom_minimum_size = Vector2(0, 54)
-    center.add_child(restart_button)
-    restart_button.pressed.connect(_restart_game)
+    var box:=VBoxContainer.new()
+    box.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    box.position=Vector2(-220,-130); box.size=Vector2(440,260)
+    box.add_theme_constant_override("separation",18)
+    overlay.add_child(box)
+    title_label=Label.new()
+    title_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    title_label.add_theme_font_size_override("font_size",34)
+    box.add_child(title_label)
+    message_label=Label.new()
+    message_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    message_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    message_label.add_theme_font_size_override("font_size",17)
+    box.add_child(message_label)
+    start_button=Button.new()
+    start_button.custom_minimum_size=Vector2(0,56)
+    box.add_child(start_button); start_button.pressed.connect(_start)
+    var restart:=Button.new()
+    restart.text="RESTART"; restart.custom_minimum_size=Vector2(0,48)
+    box.add_child(restart); restart.pressed.connect(_restart)
 
-func _toggle_pause() -> void:
-    if game_state == "playing":
-        game_state = "paused"
-        _set_world_running(false)
-        overlay_title.text = "PAUSED"
-        overlay_message.text = "Take a breath. The police are still after you."
-        resume_button.text = "CONTINUE"
-        overlay.visible = true
-    elif game_state == "paused":
-        _resume_game()
+func _start() -> void:
+    if state=="busted":
+        _restart(); return
+    state="playing"; overlay.visible=false; _pause_world(false)
 
-func _resume_game() -> void:
-    if game_state != "paused" and game_state != "ready":
-        return
-    game_state = "playing"
-    resume_button.text = "CONTINUE"
-    overlay.visible = false
-    _set_world_running(true)
+func _pause() -> void:
+    if state=="playing":
+        state="paused"; _pause_world(true)
+        title_label.text="PAUSED"; message_label.text="Take a break. The patrol is waiting."
+        start_button.text="CONTINUE"; overlay.visible=true
+    elif state=="paused":
+        _start()
 
-func _finish_game(escaped: bool) -> void:
-    game_state = "won" if escaped else "lost"
-    _set_world_running(false)
-    overlay_title.text = "YOU ESCAPED!" if escaped else "BUSTED!"
-    if escaped:
-        overlay_message.text = "You survived the pursuit. Time: %02d:%02d" % [int(elapsed_time / 60.0), int(elapsed_time) % 60]
-    else:
-        overlay_message.text = "The police caught your car. Try steering earlier and keep your distance."
-    overlay.visible = true
-    for child in overlay.get_children():
-        if child is VBoxContainer:
-            child.get_child(2).visible = false
-
-func _restart_game() -> void:
+func _restart() -> void:
     get_tree().reload_current_scene()
 
-func _set_world_running(running: bool) -> void:
-    if is_instance_valid(player):
-        player.set_physics_process(running)
-    if is_instance_valid(police):
-        police.set_physics_process(running)
-    for node in get_tree().get_nodes_in_group("traffic"):
-        node.set_physics_process(running)
+func _pause_world(paused: bool) -> void:
+    if is_instance_valid(player): player.set_physics_process(not paused)
+    if is_instance_valid(police): police.set_physics_process(not paused)
+    for n in get_tree().get_nodes_in_group("traffic"):
+        n.set_physics_process(not paused)
