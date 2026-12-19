@@ -25,6 +25,7 @@ func spawn_vehicle(world_position: Vector3, chase_target: Node3D, mode: String =
 		return null
 	vehicle.global_position = world_position
 	vehicle.global_rotation = Vector3.ZERO
+	vehicle.scale = Vector3.ONE
 	vehicle.velocity = Vector3.ZERO
 	vehicle.current_speed = 0.0
 	vehicle.set_target(chase_target)
