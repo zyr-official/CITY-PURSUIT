@@ -31,9 +31,6 @@ func spawn_vehicle(world_position: Vector3, chase_target: Node3D, mode: String =
 	vehicle.set_target(chase_target)
 	vehicle.set_pursuit_mode(mode)
 	vehicle.set_active(true)
-	var bus := get_node_or_null("/root/EventBus")
-	if bus != null and bus.has_signal("audio_event_requested"):
-		bus.emit_signal("audio_event_requested", &"police_siren", world_position, 1.0)
 	return vehicle
 
 
