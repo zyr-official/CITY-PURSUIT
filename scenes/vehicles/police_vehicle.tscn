@@ -1,8 +1,7 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle/police_vehicle.gd" id="1_base"]
-[ext_resource type="PackedScene" path="res://assets/models/cars/police_car.glb" id="2_model"]
-[ext_resource type="Script" path="res://scripts/police/police_brain.gd" id="3_brain"]
+[ext_resource type="Script" path="res://scripts/police/police_brain.gd" id="2_brain"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_police"]
 size = Vector3(1.85, 1.35, 4.85)
@@ -20,7 +19,6 @@ shape = SubResource("BoxShape3D_police")
 position = Vector3(0.314, -0.016, 0.06)
 scale = Vector3(0.72, 0.72, 0.72)
 
-[node name="PoliceCarGLB" parent="VisualModel" instance=ExtResource("2_model")]
 
 [node name="GroundRayFrontLeft" type="RayCast3D" parent="."]
 position = Vector3(-0.62, 0.38, 1.48)
@@ -47,4 +45,4 @@ enabled = true
 exclude_parent = true
 
 [node name="PoliceBrain" type="Node" parent="."]
-script = ExtResource("3_brain")
+script = ExtResource("2_brain")
