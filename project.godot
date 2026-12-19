@@ -5,6 +5,9 @@ config/name="CITY PURSUIT"
 config/icon="res://icon.svg"
 run/main_scene="res://scenes/main.tscn"
 
+[autoload]
+EventBus="*res://scripts/core/event_bus.gd"
+
 [rendering]
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
