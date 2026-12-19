@@ -21,7 +21,7 @@ func configure(scene: PackedScene, initial_capacity: int = 2, capacity_limit: in
 
 func acquire() -> Node3D:
 	while not _available.is_empty():
-		var cached := _available.pop_back()
+		var cached: Node3D = _available.pop_back() as Node3D
 		if is_instance_valid(cached):
 			_activate(cached)
 			return cached
