@@ -53,8 +53,10 @@ func set_active(value: bool) -> void:
 	set_physics_process(value)
 	if is_instance_valid(_brain):
 		_brain.set_physics_process(value)
+		if _brain.has_method("set_active"):
+			_brain.call("set_active", value)
 	if is_instance_valid(_collision_shape):
-		_collision_shape.set_deferred("disabled", not value)
+		_collision_shape.disabled = not value
 	if not value:
 		target = null
 		current_speed = 0.0
