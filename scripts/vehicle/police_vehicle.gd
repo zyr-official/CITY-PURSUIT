@@ -26,7 +26,8 @@ var unit_id: int = 0
 
 func _ready() -> void:
 	unit_id = int(get_instance_id() & 0x7fffffff)
-	_load_visual_model()
+	# Defer visual children until the packed scene has completed tree setup.
+	call_deferred("_load_visual_model")
 
 
 ## Load the user-supplied GLB when it exists; keep a lightweight editor/CI fallback.
