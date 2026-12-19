@@ -6,6 +6,7 @@ const WORLD_SIZE := 400.0
 var rng := RandomNumberGenerator.new()
 var player
 var police
+var police_spawner: Node3D
 var speed_label: Label
 var police_label: Label
 var info_label: Label
@@ -200,16 +201,16 @@ func _process(delta: float) -> void:
         _show_chase_results("BUSTED")
 
 func _update_backup_police(stars: int) -> void:
-    # A second patrol joins only after the chase escalates, avoiding the
-    # permanent CPU and navigation cost of extra police on low-end phones.
+    # Police units are acquired/released through the shared bounded pool.
     if stars < 2:
         if is_instance_valid(backup_police):
-            backup_police.queue_free()
+            police_spawner.call("despawn_vehicle", backup_police)
             backup_police = null
         if is_instance_valid(special_police):
-            special_police.queue_free()
+            police_spawner.call("despawn_vehicle", special_police)
             special_police = null
         return
+
     if not is_instance_valid(backup_police) and is_instance_valid(player):
         var forward: Vector3 = -player.global_transform.basis.z
         var side: Vector3 = player.global_transform.basis.x
@@ -217,28 +218,27 @@ func _update_backup_police(stars: int) -> void:
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        backup_police = _car(spawn, Color(0.9, 0.92, 0.96), true, "rally_sedan_candeia.glb", "res://scripts/police.gd")
-        backup_police.name = "BackupPolice"
-        backup_police.set("target", player)
-        backup_police.set("pursuit_mode", "flanker")
+        backup_police = police_spawner.call("spawn_vehicle", spawn, player, "flanker") as PoliceVehicle
+        if is_instance_valid(backup_police):
+            backup_police.name = "BackupPolice"
     elif is_instance_valid(backup_police):
-        backup_police.set("target", player)
-        backup_police.set("chase_speed", 32.0 if stars >= 3 else 27.0)
-        backup_police.set("pursuit_mode", "flanker")
+        backup_police.set_target(player)
+        backup_police.max_speed = 32.0 if stars >= 3 else 27.0
+        backup_police.set_pursuit_mode("flanker")
+
     if stars >= 3 and not is_instance_valid(special_police):
         var forward: Vector3 = -player.global_transform.basis.z
         var spawn: Vector3 = player.global_position - forward * 42.0
         spawn.y = 0.03
         spawn.x = wrapf(spawn.x + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
         spawn.z = wrapf(spawn.z + WORLD_SIZE * 0.5, 0.0, WORLD_SIZE) - WORLD_SIZE * 0.5
-        special_police = _car(spawn, Color(0.12,0.16,0.2), true, "rally_hatchback_faisca.glb", "res://scripts/police.gd")
-        special_police.scale = Vector3(1.12, 1.06, 1.12)
-        special_police.name = "HeavyPoliceUnit"
-        special_police.set("target", player)
-        special_police.set("pursuit_mode", "blocker")
-        special_police.set("chase_speed", 25.0)
+        special_police = police_spawner.call("spawn_vehicle", spawn, player, "blocker") as PoliceVehicle
+        if is_instance_valid(special_police):
+            special_police.scale = Vector3(1.12, 1.06, 1.12)
+            special_police.name = "HeavyPoliceUnit"
+            special_police.max_speed = 25.0
     elif stars < 3 and is_instance_valid(special_police):
-        special_police.queue_free()
+        police_spawner.call("despawn_vehicle", special_police)
         special_police = null
 
 func _update_helicopter(stars: int, delta: float) -> void:
@@ -748,9 +748,14 @@ func _vehicles() -> void:
     engine_audio.set("target", player)
     player.add_child(engine_audio)
     _add_player_headlights(player)
-    police=_car(Vector3(4.2,0.03,48),Color(0.88,0.9,0.92),true,"rally_sedan_candeia.glb","res://scripts/police.gd")
-    police.name="PoliceCar"
-    police.target=player
+    # Dedicated imported police scene; the spawner owns a bounded ObjectPool.
+    police_spawner = Node3D.new()
+    police_spawner.name = "PoliceSpawner"
+    police_spawner.set_script(load("res://scripts/police/police_spawner.gd"))
+    add_child(police_spawner)
+    police = police_spawner.call("spawn_vehicle", Vector3(4.2, 0.03, 48.0), player, "interceptor") as PoliceVehicle
+    if is_instance_valid(police):
+        police.name = "PoliceCar"
     var colors: Array[Color]=[Color(0.7,0.12,0.08),Color(0.85,0.65,0.1),Color(0.1,0.45,0.3),Color(0.65,0.68,0.72),Color(0.3,0.2,0.5),Color(0.08,0.1,0.12),Color(0.9,0.88,0.78),Color(0.12,0.32,0.68)]
     var traffic_count := 8 if OS.has_feature("mobile") else 16
     for i in range(traffic_count):
@@ -1468,11 +1473,13 @@ func _restart() -> void:
     get_tree().reload_current_scene()
 
 func _pause_world(paused: bool) -> void:
-    if is_instance_valid(player): player.set_physics_process(not paused)
-    if is_instance_valid(police): police.set_physics_process(not paused)
+    if is_instance_valid(player):
+        player.set_physics_process(not paused)
+    if is_instance_valid(police):
+        police.call("set_active", not paused)
     for n in [backup_police, special_police]:
         if is_instance_valid(n):
-            n.set_physics_process(not paused)
+            n.call("set_active", not paused)
     if is_instance_valid(police_helicopter):
         police_helicopter.set_process(not paused)
     for n in get_tree().get_nodes_in_group("traffic"):
