@@ -29,8 +29,8 @@ var mission_elapsed := 0.0
 var mission_points: Array[Vector3] = [Vector3(0,0,-70), Vector3(70,0,-70), Vector3(140,0,0), Vector3(70,0,140), Vector3(-70,0,140), Vector3(-140,0,0)]
 var checkpoint_marker: MeshInstance3D
 var progression: Node
-var backup_police: Node3D
-var special_police: Node3D
+var backup_police: PoliceVehicle
+var special_police: PoliceVehicle
 var police_helicopter: Node3D
 var roadblock_cooldown := 0.0
 var mission_titles: Array[String] = ["FIRST RUN","DOWNTOWN DELIVERY","POLICE ROADBLOCK","NIGHT SHIFT","HIGHWAY ESCAPE","FINAL GETAWAY"]
