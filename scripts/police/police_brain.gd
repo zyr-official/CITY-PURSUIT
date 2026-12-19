@@ -238,3 +238,14 @@ func _fill_siren_audio() -> void:
 		siren_phase = fposmod(siren_phase + TAU * frequency / siren_sample_rate, TAU)
 		var tone := sin(siren_phase) * 0.065
 		playback.push_frame(Vector2(tone, tone))
+
+
+
+## Pause/resume audio together with pooled vehicle activation.
+func set_active(value: bool) -> void:
+	if not is_instance_valid(siren_audio):
+		return
+	if value and not siren_audio.playing:
+		siren_audio.play()
+	elif not value and siren_audio.playing:
+		siren_audio.stop()
