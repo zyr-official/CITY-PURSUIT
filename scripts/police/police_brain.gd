@@ -30,9 +30,18 @@ func _ready() -> void:
 		return
 	_ensure_navigation()
 	flank_sign = -1.0 if randi() % 2 == 0 else 1.0
+	# Presentation nodes are added deferred to avoid mutating the parent during child _ready.
+	call_deferred("_setup_presentation")
+
+
+func _setup_presentation() -> void:
+	if not is_instance_valid(vehicle) or not vehicle.is_inside_tree():
+		return
 	red_light = _make_beacon(Vector3(-0.43, 1.48, 0.0), Color(1.0, 0.025, 0.01))
 	blue_light = _make_beacon(Vector3(0.43, 1.48, 0.0), Color(0.02, 0.2, 1.0))
 	_setup_siren()
+	if not vehicle.active and is_instance_valid(siren_audio):
+		siren_audio.stop()
 
 
 func _ensure_navigation() -> void:
