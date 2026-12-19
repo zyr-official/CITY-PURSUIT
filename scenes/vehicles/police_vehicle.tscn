@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle/police_vehicle.gd" id="1_base"]
 [ext_resource type="PackedScene" path="res://assets/models/cars/police_car.glb" id="2_model"]
